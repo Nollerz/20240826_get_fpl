@@ -50,17 +50,90 @@ def get_traditional_odds(prob: float) -> str:
     return f"{closest_frac[0]}/{closest_frac[1]}"
 
 
+def _load_live_season_from_db(
+    conn: sqlite3.Connection,
+    current_season: int,
+    team_name_map: Dict[str, str],
+) -> pd.DataFrame:
+    """Pull current-season GW net points per manager from out_main in SQLite."""
+    tables = {
+        r[0]
+        for r in conn.execute(
+            "select name from sqlite_master where type='table'"
+        ).fetchall()
+    }
+    if "out_main" not in tables:
+        logger.warning("Table 'out_main' not found in SQLite; cannot load live season data.")
+        return pd.DataFrame(columns=["player", "season", "gw", "value"])
+
+    live_df = pd.read_sql_query(
+        """
+        select
+            team
+            ,event as gw
+            ,sum(total_points_net_transfer) as value
+        from
+            out_main
+        group by
+            team
+            ,event
+        """,
+        conn,
+    )
+    if live_df.empty:
+        return pd.DataFrame(columns=["player", "season", "gw", "value"])
+
+    live_df["player"] = (
+        live_df["team"].str.lower().map(team_name_map).fillna(live_df["team"].str.lower())
+    )
+    live_df["season"] = int(current_season)
+    return live_df[["player", "season", "gw", "value"]]
+
+
+def _resolve_remaining_gws(
+    conn: sqlite3.Connection,
+    rem_cfg,
+    auto_remaining_gws: Optional[int],
+) -> int:
+    """Resolve remaining_gws from config, API pass-through, or out_gw_stats in SQLite."""
+    if str(rem_cfg).lower() != "auto":
+        return int(rem_cfg)
+
+    if auto_remaining_gws is not None:
+        return int(auto_remaining_gws)
+
+    tables = {
+        r[0]
+        for r in conn.execute(
+            "select name from sqlite_master where type='table'"
+        ).fetchall()
+    }
+    if "out_gw_stats" in tables:
+        row = conn.execute(
+            "select max(id) from out_gw_stats where finished = 1"
+        ).fetchone()
+        last_finished = int(row[0]) if row and row[0] is not None else 0
+        return max(0, 38 - last_finished)
+
+    raise ValueError(
+        "remaining_gws is set to 'auto', but neither API data nor 'out_gw_stats' in SQLite is available."
+    )
+
+
 def prep_fpl_data(
     raw_df: pd.DataFrame,
     current_season: int,
     chip_status: Optional[Dict[str, Dict[str, bool]]] = None,
 ) -> pd.DataFrame:
-    """Transform raw gameweek logs into the manager summary DataFrame."""
-    stats_df = raw_df.groupby("player")["value"].agg(["mean", "std"]).reset_index()
+    """Transform combined historical + live GW logs into the manager summary DataFrame."""
+    df = raw_df.copy()
+    df["player"] = df["player"].astype(str).str.strip().str.lower()
+
+    stats_df = df.groupby("player")["value"].agg(["mean", "std"]).reset_index()
     stats_df.rename(columns={"mean": "mu", "std": "sigma"}, inplace=True)
     stats_df["sigma"] = stats_df["sigma"].fillna(15.0)
 
-    current_df = raw_df[raw_df["season"] == current_season]
+    current_df = df[df["season"] == current_season]
     points_df = current_df.groupby("player")["value"].sum().reset_index()
     points_df.rename(columns={"value": "current_points"}, inplace=True)
 
@@ -70,7 +143,8 @@ def prep_fpl_data(
 
     chip_cols = ["BB", "TC", "FH", "WC"]
     if chip_status:
-        chips_df = pd.DataFrame.from_dict(chip_status, orient="index")
+        norm_chips = {k.strip().lower(): v for k, v in chip_status.items()}
+        chips_df = pd.DataFrame.from_dict(norm_chips, orient="index")
         managers_df = managers_df.join(chips_df)
 
     for col in chip_cols:
@@ -245,57 +319,77 @@ def run_odds_simulations(
     run_timestamp: Optional[str] = None,
     auto_remaining_gws: Optional[int] = None,
 ) -> Dict[str, int]:
-    """Load historical Excel dataset, run enabled Monte Carlo models, and write timestamped rows to SQLite."""
+    """Combine historical Excel data + live SQLite current season, run Monte Carlo models, and write to SQLite."""
     if not odds_cfg.get("enabled", True):
         logger.info("Odds simulation disabled in config; skipping.")
         return {}
 
-    input_path = Path(odds_cfg["input_excel"])
-    if not input_path.exists():
-        logger.warning(
-            "Odds input file not found at '%s'. Skipping odds simulations.", input_path
-        )
-        return {}
-
+    current_season = int(odds_cfg["current_season"])
     ts_fmt = odds_cfg.get("timestamp_format", "%Y-%m-%d %H:%M:%S")
     ts = run_timestamp or datetime.now().strftime(ts_fmt)
     if_exists = odds_cfg.get("if_exists", "append")
+    team_name_map = {
+        k.lower(): v.lower()
+        for k, v in odds_cfg.get("team_name_map", {}).items()
+    }
 
-    rem_cfg = odds_cfg.get("remaining_gws", 4)
-    if str(rem_cfg).lower() == "auto":
-        if auto_remaining_gws is None:
-            raise ValueError(
-                "remaining_gws is set to 'auto', but API gameweek data was not fetched. "
-                "Either run the full pipeline or set an integer value in config.yaml."
-            )
-        remaining_gws = int(auto_remaining_gws)
+    # 1. Load past seasons from Excel (excluding current_season to avoid duplicates)
+    hist_frames = []
+    input_path = Path(odds_cfg["input_excel"])
+    if input_path.exists():
+        logger.info(
+            "Loading historical odds dataset from %s (sheet: %s)",
+            input_path,
+            odds_cfg.get("sheet_name", "dataset"),
+        )
+        hist_df = pd.read_excel(
+            input_path, sheet_name=odds_cfg.get("sheet_name", "dataset")
+        )
+        hist_df = hist_df[hist_df["season"] != current_season]
+        hist_frames.append(hist_df[["player", "season", "value"]])
     else:
-        remaining_gws = int(rem_cfg)
-
-    logger.info(
-        "Loading odds dataset from %s (sheet: %s) | remaining_gws=%d",
-        input_path,
-        odds_cfg.get("sheet_name", "dataset"),
-        remaining_gws,
-    )
-    raw_df = pd.read_excel(input_path, sheet_name=odds_cfg.get("sheet_name", "dataset"))
-    managers_df = prep_fpl_data(
-        raw_df=raw_df,
-        current_season=int(odds_cfg["current_season"]),
-        chip_status=odds_cfg.get("chip_status", {}),
-    )
-
-    seed = odds_cfg.get("random_seed")
-    rng = np.random.default_rng(seed)
-
-    table_names = odds_cfg.get("tables", {})
-    models_cfg = odds_cfg.get("models", {})
-    rows_written: Dict[str, int] = {}
+        logger.warning(
+            "Historical Excel not found at '%s'; using live SQLite season data only.",
+            input_path,
+        )
 
     if db_path != ":memory:":
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
 
+    rows_written: Dict[str, int] = {}
     with sqlite3.connect(db_path) as conn:
+        # 2. Load live current season from out_main in SQLite
+        live_df = _load_live_season_from_db(conn, current_season, team_name_map)
+        if not live_df.empty:
+            logger.info(
+                "Loaded %d live manager-GW rows for season %d from SQLite 'out_main'",
+                len(live_df),
+                current_season,
+            )
+            hist_frames.append(live_df[["player", "season", "value"]])
+
+        if not hist_frames:
+            logger.warning("No historical or live data available; skipping odds simulations.")
+            return {}
+
+        combined_df = pd.concat(hist_frames, ignore_index=True)
+        remaining_gws = _resolve_remaining_gws(
+            conn, odds_cfg.get("remaining_gws", "auto"), auto_remaining_gws
+        )
+        logger.info("Running Monte Carlo simulations with remaining_gws=%d", remaining_gws)
+
+        managers_df = prep_fpl_data(
+            raw_df=combined_df,
+            current_season=current_season,
+            chip_status=odds_cfg.get("chip_status", {}),
+        )
+
+        seed = odds_cfg.get("random_seed")
+        rng = np.random.default_rng(seed)
+
+        table_names = odds_cfg.get("tables", {})
+        models_cfg = odds_cfg.get("models", {})
+
         def _write(df: pd.DataFrame, key: str, default_table: str) -> None:
             tbl = table_names.get(key, default_table)
             df = df.copy()
@@ -305,7 +399,6 @@ def run_odds_simulations(
             rows_written[tbl] = len(df)
             logger.info("Wrote %d rows to SQLite table '%s' (%s)", len(df), tbl, if_exists)
 
-        # Save manager summary (mu, sigma, current_points, chips)
         _write(managers_df.reset_index(), "managers_summary", "odds_managers_summary")
 
         if models_cfg.get("static", {}).get("enabled", False):

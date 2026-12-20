@@ -37,14 +37,20 @@ odds:
   enabled: true
   input_excel: "outputs/fpl_hist.xlsx"
   sheet_name: "dataset"
-  current_season: 2526
-  # Set to an integer (e.g. 4) or "auto" to calculate (38 - last finished GW from API)
-  remaining_gws: 4
+  current_season: 2627
+  remaining_gws: "auto"
   timestamp_format: "%Y-%m-%d %H:%M:%S"
-  # "append" keeps a full history of every run; "replace" overwrites with the latest run
   if_exists: "append"
-  # Optional random seed for reproducible runs (set to null for true randomness)
   random_seed: null
+
+  # Maps API team keys (from out_main.team) -> player names in fpl_hist.xlsx
+  team_name_map:
+    corm: "nolan"
+    mol: "molly"
+    pad: "pad"
+    dec: "dec"
+    der: "der"
+    sean: "sean"
 
   tables:
     managers_summary: "odds_managers_summary"
