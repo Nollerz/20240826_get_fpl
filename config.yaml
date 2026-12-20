@@ -29,3 +29,52 @@ queries:
   - name: "transfers"
     sql_path: "queries/live/get_transfers.sql"
     output_csv: "outputs/raw_data/transfers.csv"
+
+odds:
+  enabled: true
+  input_excel: "outputs/fpl_hist.xlsx"
+  sheet_name: "dataset"
+  current_season: 2526
+  # Set to an integer (e.g. 4) or "auto" to calculate (38 - last finished GW from API)
+  remaining_gws: 4
+  output_dir: "outputs/odds"
+  timestamp_format: "%Y%m%d_%H%M%S"
+  # Optional random seed for reproducible runs (set to null for true randomness)
+  random_seed: null
+
+  # Toggle which models run and their simulation counts
+  models:
+    static:
+      enabled: true
+      num_sims: 100000
+      chip_ev:
+        BB: 0
+        TC: 0
+        FH: 0
+        WC: 0
+    dynamic:
+      enabled: true
+      num_sims: 100000
+      wc_ev_boost: 3.5
+      chips:
+        BB: { loc: 15.0, scale: 6.0, min: 0.0, max: null }
+        TC: { loc: 12.0, scale: 8.0, min: 3.0, max: null }
+        FH: { loc: 18.0, scale: 5.0, min: 0.0, max: null }
+    tunable:
+      enabled: true
+      num_sims: 1000000
+      gw_distribution: "gamma"  # "gamma" or "normal"
+      wc_ev_boost: 3.5
+      chips:
+        BB: { loc: 15.0, scale: 6.0, min: 0.0, max: 20.0 }
+        TC: { loc: 12.0, scale: 8.0, min: 3.0, max: 20.0 }
+        FH: { loc: 18.0, scale: 5.0, min: 0.0, max: null }
+
+  # Remaining chips per manager (keys should match 'player' column in fpl_hist.xlsx)
+  chip_status:
+    molly: { BB: false, TC: false, FH: false, WC: false }
+    pad:   { BB: false, TC: false, FH: false, WC: false }
+    dec:   { BB: false, TC: false, FH: false, WC: false }
+    nolan: { BB: false, TC: false, FH: false, WC: false }
+    sean:  { BB: false, TC: false, FH: false, WC: false }
+    der:   { BB: false, TC: false, FH: false, WC: false }

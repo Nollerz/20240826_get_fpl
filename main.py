@@ -1,11 +1,15 @@
+import argparse
+from datetime import datetime
 import logging
 import sqlite3
 from pathlib import Path
+from typing import Optional
 
 import pandas as pd
 import yaml
 
 from fpl_client import FPLClient
+from odds_simulator import run_odds_simulations
 
 logging.basicConfig(
     level=logging.INFO,
@@ -20,10 +24,9 @@ def load_config(config_path: str = "config.yaml") -> dict:
         return yaml.safe_load(f)
 
 
-def run_pipeline(config_path: str = "config.yaml") -> None:
-    cfg = load_config(config_path)
+def run_api_and_sql(cfg: dict) -> Optional[int]:
+    """Fetch FPL API data, load into SQLite, execute configured SQL queries, and return remaining GWs."""
     api_cfg = cfg["api"]
-
     client = FPLClient(
         base_url=api_cfg["base_url"],
         timeout=api_cfg.get("timeout_seconds", 10),
@@ -42,6 +45,12 @@ def run_pipeline(config_path: str = "config.yaml") -> None:
         tables["df_teams"],
         tables["df_months"],
     ) = client.get_reference_data()
+
+    # Calculate remaining GWs for optional 'auto' mode in odds simulator
+    df_gw = tables["df_gameweek"]
+    finished_gws = df_gw.loc[df_gw["finished"] == True, "id"]
+    last_finished_gw = int(finished_gws.max()) if not finished_gws.empty else 0
+    remaining_gws = max(0, 38 - last_finished_gw)
 
     pick_ids = set(tables["df_picks"]["element"].dropna().astype(int).unique())
     transfer_in_ids = set(tables["df_transfers"]["element_in"].dropna().astype(int).unique())
@@ -71,8 +80,51 @@ def run_pipeline(config_path: str = "config.yaml") -> None:
             result_df.to_csv(out_file, index=False)
             logger.info("Saved %s (%d rows, %d cols)", out_file, *result_df.shape)
 
-    logger.info("Pipeline completed successfully")
+    return remaining_gws
+
+
+def run_pipeline(
+    config_path: str = "config.yaml",
+    sql_only: bool = False,
+    odds_only: bool = False,
+) -> None:
+    cfg = load_config(config_path)
+    ts_fmt = cfg.get("odds", {}).get("timestamp_format", "%Y%m%d_%H%M%S")
+    run_ts = datetime.now().strftime(ts_fmt)
+
+    auto_remaining_gws = None
+    if not odds_only:
+        auto_remaining_gws = run_api_and_sql(cfg)
+
+    if not sql_only and "odds" in cfg:
+        run_odds_simulations(
+            odds_cfg=cfg["odds"],
+            run_timestamp=run_ts,
+            auto_remaining_gws=auto_remaining_gws,
+        )
+
+    logger.info("Pipeline completed successfully (run_id=%s)", run_ts)
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="FPL Minileague Stats & Odds Pipeline")
+    parser.add_argument(
+        "--config", default="config.yaml", help="Path to YAML config file"
+    )
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--sql-only", action="store_true", help="Only run API extraction and SQL exports"
+    )
+    group.add_argument(
+        "--odds-only", action="store_true", help="Only run Monte Carlo odds simulations"
+    )
+    return parser.parse_args()
 
 
 if __name__ == "__main__":
-    run_pipeline()
+    args = parse_args()
+    run_pipeline(
+        config_path=args.config,
+        sql_only=args.sql_only,
+        odds_only=args.odds_only,
+    )

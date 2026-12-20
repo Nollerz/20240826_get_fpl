@@ -174,7 +174,18 @@ with
                 left join df_months as b
                     on a.event >= b.start_event
                     and a.event <= b.stop_event
-                    and id <> 1
+                    and b.name in (
+                        'August'
+                        ,'September'
+                        ,'October'
+                        ,'November'
+                        ,'December'
+                        ,'January'
+                        ,'February'
+                        ,'March'
+                        ,'April'
+                        ,'May'
+                    )
     )
 
     ,get_fixtures_finish_a as (
