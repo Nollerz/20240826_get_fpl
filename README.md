@@ -1,6 +1,6 @@
-# FPL Minileague Stats & Odds Pipeline (SQLite)
+# FPL Minileague Stats, Odds & Streamlit Dashboard
 
-Modular Python + SQLite pipeline for pulling Fantasy Premier League API data, running SQL analytics, and storing timestamped Monte Carlo odds directly in a single SQLite database (`outputs/fpl.db`).
+Modular Python + SQLite pipeline and multi-tab Streamlit dashboard for Fantasy Premier League minileagues.
 
 ## Setup
 
@@ -10,23 +10,32 @@ pip install -r requirements.txt
 
 ## Usage
 
-1. Edit `config.yaml` to update team IDs, remaining gameweeks (`remaining_gws` or `"auto"`), chip statuses, and Monte Carlo model parameters.
-2. Place your historical Excel file at `outputs/fpl_hist.xlsx` (sheet `dataset`) for the odds simulations.
-3. Run the pipeline:
+1. Edit `config.yaml` to update team IDs, chip statuses, and Monte Carlo parameters.
+2. Place your historical Excel file at `outputs/fpl_hist.xlsx` (sheet `dataset`) for past-season stats; current-season points and GWs are pulled automatically from `outputs/fpl.db`.
+3. Run the pipeline and dashboard:
 
 ```bash
-# Run everything (API + SQL + timestamped Monte Carlo odds -> outputs/fpl.db)
+# Run full pipeline (API + SQL + Monte Carlo odds -> outputs/fpl.db) and launch Streamlit
+python main.py --launch-app
+
+# Run pipeline only (no browser)
 python main.py
 
-# Run only API extraction + SQL output tables
+# Run only API + SQL
 python main.py --sql-only
 
-# Run only Monte Carlo odds simulations
+# Run only Monte Carlo odds (uses live SQLite + Excel history)
 python main.py --odds-only
+
+# Launch Streamlit dashboard directly without re-fetching data
+python -m streamlit run app/main_app.py
 ```
 
-## SQLite Tables (`outputs/fpl.db`)
+## Project Structure
 
-- **Raw API tables (`replace`):** `df_past`, `df_current`, `df_chips`, `df_picks`, `df_picks_autosubs`, `df_transfers`, `df_fixtures`, `df_gameweek`, `df_players_curr_gw`, `df_teams`, `df_months`, `df_player_points`
-- **SQL output tables (`replace`, with `run_timestamp`):** `out_main`, `out_gw_stats`, `out_transfers`
-- **Monte Carlo odds tables (`append`, with `run_timestamp` & `remaining_gws`):** `odds_managers_summary`, `odds_static`, `odds_dynamic`, `odds_tunable`, `odds_last_place`
+- `config.yaml` — API settings, SQLite path, team IDs, SQL queries, and Monte Carlo config
+- `main.py` — Pipeline orchestrator with `--sql-only`, `--odds-only`, and `--launch-app`
+- `fpl_client.py` — Retrying FPL API client
+- `odds_simulator.py` — Static, Dynamic, and Tunable (Gamma/Normal + Last Place) Monte Carlo sims
+- `app/` — Modular Streamlit dashboard (`common.py`, `main_app.py`, `tabs/summary.py`, `tabs/transfers.py`)
+- `queries/live/` — SQLite transformation scripts

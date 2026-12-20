@@ -1,8 +1,10 @@
 import argparse
 from datetime import datetime
 import logging
-import sqlite3
 from pathlib import Path
+import sqlite3
+import subprocess
+import sys
 from typing import Optional
 
 import pandas as pd
@@ -22,6 +24,11 @@ logger = logging.getLogger(__name__)
 def load_config(config_path: str = "config.yaml") -> dict:
     with open(config_path, "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
+
+
+def launch_streamlit_app(app_path: str = "app/main_app.py") -> None:
+    logger.info("Launching Streamlit dashboard: %s", app_path)
+    subprocess.run([sys.executable, "-m", "streamlit", "run", app_path], check=True)
 
 
 def run_api_and_sql(cfg: dict, run_ts: str) -> Optional[int]:
@@ -46,7 +53,6 @@ def run_api_and_sql(cfg: dict, run_ts: str) -> Optional[int]:
         tables["df_months"],
     ) = client.get_reference_data()
 
-    # Calculate remaining GWs for optional 'auto' mode in odds simulator
     df_gw = tables["df_gameweek"]
     finished_gws = df_gw.loc[df_gw["finished"] == True, "id"]
     last_finished_gw = int(finished_gws.max()) if not finished_gws.empty else 0
@@ -93,6 +99,7 @@ def run_pipeline(
     config_path: str = "config.yaml",
     sql_only: bool = False,
     odds_only: bool = False,
+    launch_app: bool = False,
 ) -> None:
     cfg = load_config(config_path)
     db_path = cfg["database"]["path"]
@@ -113,6 +120,9 @@ def run_pipeline(
 
     logger.info("Pipeline completed successfully (db=%s, run_ts=%s)", db_path, run_ts)
 
+    if launch_app:
+        launch_streamlit_app()
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="FPL Minileague Stats & Odds Pipeline")
@@ -126,6 +136,11 @@ def parse_args() -> argparse.Namespace:
     group.add_argument(
         "--odds-only", action="store_true", help="Only run Monte Carlo odds simulations"
     )
+    parser.add_argument(
+        "--launch-app",
+        action="store_true",
+        help="Launch the Streamlit dashboard after the pipeline finishes",
+    )
     return parser.parse_args()
 
 
@@ -135,4 +150,5 @@ if __name__ == "__main__":
         config_path=args.config,
         sql_only=args.sql_only,
         odds_only=args.odds_only,
+        launch_app=args.launch_app,
     )

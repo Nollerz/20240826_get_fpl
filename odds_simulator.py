@@ -333,7 +333,6 @@ def run_odds_simulations(
         for k, v in odds_cfg.get("team_name_map", {}).items()
     }
 
-    # 1. Load past seasons from Excel (excluding current_season to avoid duplicates)
     hist_frames = []
     input_path = Path(odds_cfg["input_excel"])
     if input_path.exists():
@@ -358,7 +357,6 @@ def run_odds_simulations(
 
     rows_written: Dict[str, int] = {}
     with sqlite3.connect(db_path) as conn:
-        # 2. Load live current season from out_main in SQLite
         live_df = _load_live_season_from_db(conn, current_season, team_name_map)
         if not live_df.empty:
             logger.info(

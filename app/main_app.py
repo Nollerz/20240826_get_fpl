@@ -1,0 +1,46 @@
+from pathlib import Path
+import sys
+
+# Ensure project root is on sys.path when launched via `streamlit run app/main_app.py`
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+import streamlit as st
+
+from app.common import (
+    get_db_path,
+    inject_global_css,
+    load_data,
+    render_screenshot_button,
+)
+from app.tabs.summary import render_summary_tab
+from app.tabs.transfers import render_transfers_tab
+
+st.set_page_config(
+    page_title="FPL Minileague Dashboard",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
+inject_global_css()
+
+db_path = get_db_path()
+if not Path(db_path).exists():
+    st.error(f"Database not found at `{db_path}`. Run `python main.py` first.")
+    st.stop()
+
+df_main, df_gw, df_odds, df_transfers = load_data(db_path)
+
+title_col, btn_col = st.columns([5, 1.3])
+with title_col:
+    st.title("Millwall's Lost Sons")
+with btn_col:
+    render_screenshot_button()
+
+tab_summary, tab_transfers = st.tabs(["Summary", "Transfers"])
+
+with tab_summary:
+    render_summary_tab(df_main, df_gw, df_odds)
+
+with tab_transfers:
+    render_transfers_tab(df_transfers)
