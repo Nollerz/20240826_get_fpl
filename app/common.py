@@ -30,7 +30,7 @@ LINE_COLORS = ["#f97316", "#eab308", "#22c55e", "#38bdf8", "#3b82f6", "#ef4444"]
 
 
 def inject_global_css() -> None:
-    """Flow st.pills horizontally and wrap cleanly inside their container."""
+    """Flow st.pills horizontally and optimize layout for mobile screens."""
     st.markdown(
         """
         <style>
@@ -42,6 +42,19 @@ def inject_global_css() -> None:
         }
         div[data-testid="stButtonGroup"] button {
             width: auto !important;
+        }
+        @media (max-width: 768px) {
+            .block-container {
+                padding-top: 2rem !important;
+                padding-left: 0.75rem !important;
+                padding-right: 0.75rem !important;
+            }
+            .mom-table {
+                min-width: 660px !important;
+            }
+            .desktop-spacer {
+                display: none !important;
+            }
         }
         </style>
         """,

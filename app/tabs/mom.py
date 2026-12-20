@@ -343,7 +343,7 @@ def render_mom_tab(df_main: pd.DataFrame) -> None:
         )
 
     with right_col:
-        st.markdown("<div style='height: 120px;'></div>", unsafe_allow_html=True)
+        st.markdown("<div class='desktop-spacer' style='height: 120px;'></div>", unsafe_allow_html=True)
         st.markdown(
             _render_rank_count_table("Rank Count", rank_piv, managers, played_labels),
             unsafe_allow_html=True,

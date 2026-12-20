@@ -454,7 +454,7 @@ def render_wow_tab(df_main: pd.DataFrame) -> None:
         )
 
     with right_col:
-        st.markdown("<div style='height: 120px;'></div>", unsafe_allow_html=True)
+        st.markdown("<div class='desktop-spacer' style='height: 120px;'></div>", unsafe_allow_html=True)
         st.markdown(
             _render_rank_count_table("GW Rank Count", rank_view, managers, sel_labels),
             unsafe_allow_html=True,

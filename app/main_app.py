@@ -39,7 +39,7 @@ from app.tabs.wow import render_wow_tab
 st.set_page_config(
     page_title="FPL Minileague Dashboard",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 inject_global_css()
 
