@@ -18,6 +18,7 @@ from app.common import (
 from app.tabs.summary import render_summary_tab
 from app.tabs.team_points import render_team_points_tab
 from app.tabs.transfers import render_transfers_tab
+from app.tabs.player_points import render_player_points_tab
 
 st.set_page_config(
     page_title="FPL Minileague Dashboard",
@@ -40,8 +41,8 @@ with title_col:
 with btn_col:
     render_screenshot_button()
 
-tab_summary, tab_transfers, tab_team_points = st.tabs(
-    ["Summary", "Transfers", "Team Points"]
+tab_summary, tab_transfers, tab_team_points, tab_player_points = st.tabs(
+    ["Summary", "Transfers", "Team Points", "Player Points"]
 )
 
 with tab_summary:
@@ -52,3 +53,6 @@ with tab_transfers:
 
 with tab_team_points:
     render_team_points_tab(df_main, df_teams)
+
+with tab_player_points:
+    render_player_points_tab(df_main)
