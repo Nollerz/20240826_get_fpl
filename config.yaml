@@ -5,8 +5,8 @@ api:
   backoff_factor: 1.0
 
 database:
-  # Set to ":memory:" for in-memory only, or a path like "outputs/fpl.db" to persist
-  path: ":memory:"
+  # Persistent SQLite database for raw API tables, SQL outputs, and historical odds
+  path: "outputs/fpl.db"
 
 teams:
   corm: "419964"
@@ -22,13 +22,16 @@ teams:
 queries:
   - name: "main"
     sql_path: "queries/live/get_main_output.sql"
-    output_csv: "outputs/raw_data/main.csv"
+    output_table: "out_main"
+    if_exists: "replace"
   - name: "gw_stats"
     sql_path: "queries/live/get_gw_stats.sql"
-    output_csv: "outputs/raw_data/gw_stats.csv"
+    output_table: "out_gw_stats"
+    if_exists: "replace"
   - name: "transfers"
     sql_path: "queries/live/get_transfers.sql"
-    output_csv: "outputs/raw_data/transfers.csv"
+    output_table: "out_transfers"
+    if_exists: "replace"
 
 odds:
   enabled: true
@@ -37,10 +40,18 @@ odds:
   current_season: 2526
   # Set to an integer (e.g. 4) or "auto" to calculate (38 - last finished GW from API)
   remaining_gws: 4
-  output_dir: "outputs/odds"
-  timestamp_format: "%Y%m%d_%H%M%S"
+  timestamp_format: "%Y-%m-%d %H:%M:%S"
+  # "append" keeps a full history of every run; "replace" overwrites with the latest run
+  if_exists: "append"
   # Optional random seed for reproducible runs (set to null for true randomness)
   random_seed: null
+
+  tables:
+    managers_summary: "odds_managers_summary"
+    static: "odds_static"
+    dynamic: "odds_dynamic"
+    tunable: "odds_tunable"
+    last_place: "odds_last_place"
 
   # Toggle which models run and their simulation counts
   models:

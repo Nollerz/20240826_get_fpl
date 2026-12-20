@@ -24,8 +24,8 @@ def load_config(config_path: str = "config.yaml") -> dict:
         return yaml.safe_load(f)
 
 
-def run_api_and_sql(cfg: dict) -> Optional[int]:
-    """Fetch FPL API data, load into SQLite, execute configured SQL queries, and return remaining GWs."""
+def run_api_and_sql(cfg: dict, run_ts: str) -> Optional[int]:
+    """Fetch FPL API data, load into SQLite, execute SQL queries into output tables, and return remaining GWs."""
     api_cfg = cfg["api"]
     client = FPLClient(
         base_url=api_cfg["base_url"],
@@ -63,22 +63,28 @@ def run_api_and_sql(cfg: dict) -> Optional[int]:
     if db_path != ":memory:":
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
 
-    logger.info("Loading %d tables into SQLite (%s)", len(tables), db_path)
+    logger.info("Loading %d raw tables into SQLite (%s)", len(tables), db_path)
     with sqlite3.connect(db_path) as conn:
         for table_name, df in tables.items():
             df.to_sql(table_name, conn, if_exists="replace", index=False)
 
         for q in cfg["queries"]:
             sql_file = Path(q["sql_path"])
-            out_file = Path(q["output_csv"])
-            out_file.parent.mkdir(parents=True, exist_ok=True)
+            out_table = q["output_table"]
+            if_exists = q.get("if_exists", "replace")
 
             logger.info("Running query '%s' from %s", q["name"], sql_file)
             query_text = sql_file.read_text(encoding="utf-8")
             result_df = pd.read_sql_query(query_text, conn)
+            result_df["run_timestamp"] = run_ts
 
-            result_df.to_csv(out_file, index=False)
-            logger.info("Saved %s (%d rows, %d cols)", out_file, *result_df.shape)
+            result_df.to_sql(out_table, conn, if_exists=if_exists, index=False)
+            logger.info(
+                "Saved SQLite table '%s' (%d rows, %d cols, mode=%s)",
+                out_table,
+                *result_df.shape,
+                if_exists,
+            )
 
     return remaining_gws
 
@@ -89,21 +95,23 @@ def run_pipeline(
     odds_only: bool = False,
 ) -> None:
     cfg = load_config(config_path)
-    ts_fmt = cfg.get("odds", {}).get("timestamp_format", "%Y%m%d_%H%M%S")
+    db_path = cfg["database"]["path"]
+    ts_fmt = cfg.get("odds", {}).get("timestamp_format", "%Y-%m-%d %H:%M:%S")
     run_ts = datetime.now().strftime(ts_fmt)
 
     auto_remaining_gws = None
     if not odds_only:
-        auto_remaining_gws = run_api_and_sql(cfg)
+        auto_remaining_gws = run_api_and_sql(cfg, run_ts=run_ts)
 
     if not sql_only and "odds" in cfg:
         run_odds_simulations(
             odds_cfg=cfg["odds"],
+            db_path=db_path,
             run_timestamp=run_ts,
             auto_remaining_gws=auto_remaining_gws,
         )
 
-    logger.info("Pipeline completed successfully (run_id=%s)", run_ts)
+    logger.info("Pipeline completed successfully (db=%s, run_ts=%s)", db_path, run_ts)
 
 
 def parse_args() -> argparse.Namespace:
@@ -113,7 +121,7 @@ def parse_args() -> argparse.Namespace:
     )
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
-        "--sql-only", action="store_true", help="Only run API extraction and SQL exports"
+        "--sql-only", action="store_true", help="Only run API extraction and SQL transforms"
     )
     group.add_argument(
         "--odds-only", action="store_true", help="Only run Monte Carlo odds simulations"

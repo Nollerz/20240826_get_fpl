@@ -1,6 +1,6 @@
-# FPL Minileague Stats & Odds Pipeline
+# FPL Minileague Stats & Odds Pipeline (SQLite)
 
-Modular Python + SQLite pipeline for pulling Fantasy Premier League API data, running SQL analytics, and generating date- & timestamped Monte Carlo odds (static, dynamic, and tunable Gamma/Normal models).
+Modular Python + SQLite pipeline for pulling Fantasy Premier League API data, running SQL analytics, and storing timestamped Monte Carlo odds directly in a single SQLite database (`outputs/fpl.db`).
 
 ## Setup
 
@@ -15,22 +15,18 @@ pip install -r requirements.txt
 3. Run the pipeline:
 
 ```bash
-# Run everything (API + SQL + timestamped Monte Carlo odds)
+# Run everything (API + SQL + timestamped Monte Carlo odds -> outputs/fpl.db)
 python main.py
 
-# Run only API extraction + SQL exports
+# Run only API extraction + SQL output tables
 python main.py --sql-only
 
 # Run only Monte Carlo odds simulations
 python main.py --odds-only
 ```
 
-## Outputs
+## SQLite Tables (`outputs/fpl.db`)
 
-- `outputs/raw_data/`: `main.csv`, `gw_stats.csv`, `transfers.csv`
-- `outputs/odds/`: Date & timestamped CSVs per run (`YYYYMMDD_HHMMSS`):
-  - `managers_summary_<timestamp>.csv` (mean, std dev, current points, chips)
-  - `odds_static_<timestamp>.csv`
-  - `odds_dynamic_<timestamp>.csv`
-  - `odds_tunable_<timestamp>.csv` (win + last place odds)
-  - `odds_last_place_<timestamp>.csv` (sorted by last place probability)
+- **Raw API tables (`replace`):** `df_past`, `df_current`, `df_chips`, `df_picks`, `df_picks_autosubs`, `df_transfers`, `df_fixtures`, `df_gameweek`, `df_players_curr_gw`, `df_teams`, `df_months`, `df_player_points`
+- **SQL output tables (`replace`, with `run_timestamp`):** `out_main`, `out_gw_stats`, `out_transfers`
+- **Monte Carlo odds tables (`append`, with `run_timestamp` & `remaining_gws`):** `odds_managers_summary`, `odds_static`, `odds_dynamic`, `odds_tunable`, `odds_last_place`

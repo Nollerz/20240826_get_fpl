@@ -2,6 +2,7 @@ from datetime import datetime
 from fractions import Fraction
 import logging
 from pathlib import Path
+import sqlite3
 from typing import Dict, Optional
 
 import numpy as np
@@ -105,23 +106,23 @@ def _format_odds_results(
     for manager in manager_names:
         win_prob = win_counts[manager] / num_sims
         row = {
-            "Manager": manager,
-            "Win Prob (%)": round(win_prob * 100, 2),
-            "Decimal Odds": round((1 / win_prob), 2) if win_prob > 0 else np.inf,
-            "Fractional Odds": get_fractional_odds(win_prob),
-            "Bookies Odds": get_traditional_odds(win_prob),
+            "manager": manager,
+            "win_prob_pct": round(win_prob * 100, 2),
+            "decimal_odds": round((1 / win_prob), 2) if win_prob > 0 else None,
+            "fractional_odds": get_fractional_odds(win_prob),
+            "bookies_odds": get_traditional_odds(win_prob),
         }
 
         if include_last_place:
             last_prob = last_counts[manager] / num_sims
             row.update(
                 {
-                    "Last Place Prob (%)": round(last_prob * 100, 2),
-                    "Decimal Odds (Last Place)": round((1 / last_prob), 2)
+                    "last_place_prob_pct": round(last_prob * 100, 2),
+                    "decimal_odds_last_place": round((1 / last_prob), 2)
                     if last_prob > 0
-                    else np.inf,
-                    "Fractional Odds (Last Place)": get_fractional_odds(last_prob),
-                    "Bookies Odds (Last Place)": get_traditional_odds(last_prob),
+                    else None,
+                    "fractional_odds_last_place": get_fractional_odds(last_prob),
+                    "bookies_odds_last_place": get_traditional_odds(last_prob),
                 }
             )
 
@@ -129,7 +130,7 @@ def _format_odds_results(
 
     return (
         pd.DataFrame(output_data)
-        .sort_values(by="Win Prob (%)", ascending=False)
+        .sort_values(by="win_prob_pct", ascending=False)
         .reset_index(drop=True)
     )
 
@@ -240,10 +241,11 @@ def simulate_tunable(
 
 def run_odds_simulations(
     odds_cfg: dict,
+    db_path: str,
     run_timestamp: Optional[str] = None,
     auto_remaining_gws: Optional[int] = None,
-) -> Dict[str, Path]:
-    """Load historical Excel dataset, run enabled Monte Carlo models, and write timestamped CSVs."""
+) -> Dict[str, int]:
+    """Load historical Excel dataset, run enabled Monte Carlo models, and write timestamped rows to SQLite."""
     if not odds_cfg.get("enabled", True):
         logger.info("Odds simulation disabled in config; skipping.")
         return {}
@@ -255,10 +257,9 @@ def run_odds_simulations(
         )
         return {}
 
-    ts_fmt = odds_cfg.get("timestamp_format", "%Y%m%d_%H%M%S")
+    ts_fmt = odds_cfg.get("timestamp_format", "%Y-%m-%d %H:%M:%S")
     ts = run_timestamp or datetime.now().strftime(ts_fmt)
-    out_dir = Path(odds_cfg.get("output_dir", "outputs/odds"))
-    out_dir.mkdir(parents=True, exist_ok=True)
+    if_exists = odds_cfg.get("if_exists", "append")
 
     rem_cfg = odds_cfg.get("remaining_gws", 4)
     if str(rem_cfg).lower() == "auto":
@@ -286,65 +287,52 @@ def run_odds_simulations(
 
     seed = odds_cfg.get("random_seed")
     rng = np.random.default_rng(seed)
-    saved_files: Dict[str, Path] = {}
 
-    # Save manager summary (mu, sigma, current_points, chips)
-    summary_path = out_dir / f"managers_summary_{ts}.csv"
-    summary_export = managers_df.reset_index().copy()
-    summary_export["run_timestamp"] = ts
-    summary_export["remaining_gws"] = remaining_gws
-    summary_export.to_csv(summary_path, index=False)
-    saved_files["managers_summary"] = summary_path
-    logger.info("Saved %s", summary_path)
-
+    table_names = odds_cfg.get("tables", {})
     models_cfg = odds_cfg.get("models", {})
+    rows_written: Dict[str, int] = {}
 
-    if models_cfg.get("static", {}).get("enabled", False):
-        logger.info("Running static Monte Carlo model...")
-        df_static = simulate_static(managers_df, models_cfg["static"], remaining_gws, rng)
-        df_static["run_timestamp"] = ts
-        df_static["remaining_gws"] = remaining_gws
-        path = out_dir / f"odds_static_{ts}.csv"
-        df_static.to_csv(path, index=False)
-        saved_files["odds_static"] = path
-        logger.info("Saved %s", path)
+    if db_path != ":memory:":
+        Path(db_path).parent.mkdir(parents=True, exist_ok=True)
 
-    if models_cfg.get("dynamic", {}).get("enabled", False):
-        logger.info("Running dynamic Monte Carlo model...")
-        df_dynamic = simulate_dynamic(managers_df, models_cfg["dynamic"], remaining_gws, rng)
-        df_dynamic["run_timestamp"] = ts
-        df_dynamic["remaining_gws"] = remaining_gws
-        path = out_dir / f"odds_dynamic_{ts}.csv"
-        df_dynamic.to_csv(path, index=False)
-        saved_files["odds_dynamic"] = path
-        logger.info("Saved %s", path)
+    with sqlite3.connect(db_path) as conn:
+        def _write(df: pd.DataFrame, key: str, default_table: str) -> None:
+            tbl = table_names.get(key, default_table)
+            df = df.copy()
+            df.insert(0, "run_timestamp", ts)
+            df.insert(1, "remaining_gws", remaining_gws)
+            df.to_sql(tbl, conn, if_exists=if_exists, index=False)
+            rows_written[tbl] = len(df)
+            logger.info("Wrote %d rows to SQLite table '%s' (%s)", len(df), tbl, if_exists)
 
-    if models_cfg.get("tunable", {}).get("enabled", False):
-        logger.info("Running tunable Monte Carlo model...")
-        df_tunable = simulate_tunable(managers_df, models_cfg["tunable"], remaining_gws, rng)
-        df_tunable["run_timestamp"] = ts
-        df_tunable["remaining_gws"] = remaining_gws
-        path = out_dir / f"odds_tunable_{ts}.csv"
-        df_tunable.to_csv(path, index=False)
-        saved_files["odds_tunable"] = path
-        logger.info("Saved %s", path)
+        # Save manager summary (mu, sigma, current_points, chips)
+        _write(managers_df.reset_index(), "managers_summary", "odds_managers_summary")
 
-        # Also export a dedicated Last Place sorted view
-        last_place_cols = [
-            "Manager",
-            "Last Place Prob (%)",
-            "Decimal Odds (Last Place)",
-            "Fractional Odds (Last Place)",
-            "Bookies Odds (Last Place)",
-            "run_timestamp",
-            "remaining_gws",
-        ]
-        df_last = df_tunable[last_place_cols].sort_values(
-            "Last Place Prob (%)", ascending=False
-        )
-        lp_path = out_dir / f"odds_last_place_{ts}.csv"
-        df_last.to_csv(lp_path, index=False)
-        saved_files["odds_last_place"] = lp_path
-        logger.info("Saved %s", lp_path)
+        if models_cfg.get("static", {}).get("enabled", False):
+            logger.info("Running static Monte Carlo model...")
+            df_static = simulate_static(managers_df, models_cfg["static"], remaining_gws, rng)
+            _write(df_static, "static", "odds_static")
 
-    return saved_files
+        if models_cfg.get("dynamic", {}).get("enabled", False):
+            logger.info("Running dynamic Monte Carlo model...")
+            df_dynamic = simulate_dynamic(managers_df, models_cfg["dynamic"], remaining_gws, rng)
+            _write(df_dynamic, "dynamic", "odds_dynamic")
+
+        if models_cfg.get("tunable", {}).get("enabled", False):
+            logger.info("Running tunable Monte Carlo model...")
+            df_tunable = simulate_tunable(managers_df, models_cfg["tunable"], remaining_gws, rng)
+            _write(df_tunable, "tunable", "odds_tunable")
+
+            last_place_cols = [
+                "manager",
+                "last_place_prob_pct",
+                "decimal_odds_last_place",
+                "fractional_odds_last_place",
+                "bookies_odds_last_place",
+            ]
+            df_last = df_tunable[last_place_cols].sort_values(
+                "last_place_prob_pct", ascending=False
+            )
+            _write(df_last, "last_place", "odds_last_place")
+
+    return rows_written

@@ -266,7 +266,7 @@ with
                 when month_ = 'March'         then '08. March'
                 when month_ = 'April'         then '09. April'
                 when month_ = 'May'           then '10. May'
-                else '09. other'
+                else '99. other'
             end as month_order
             ,case
                 when element_type = 1 then '01. goalkeeper'
