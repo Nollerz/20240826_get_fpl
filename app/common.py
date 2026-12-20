@@ -443,10 +443,13 @@ def render_screenshot_button(label: str = "Download Page Image") -> None:
                         pDoc.querySelector('section[data-testid="stMain"]') ||
                         pDoc.body;
 
+                    const rawBg = pWin.getComputedStyle(
+                        pDoc.querySelector('[data-testid="stApp"]') || pDoc.body
+                    ).backgroundColor;
                     const appBg =
-                        pWin.getComputedStyle(
-                            pDoc.querySelector('[data-testid="stAppViewContainer"]') || pDoc.body
-                        ).backgroundColor || "#18001c";
+                        !rawBg || rawBg === "rgba(0, 0, 0, 0)" || rawBg === "transparent"
+                            ? "#18001c"
+                            : rawBg;
 
                     const canvas = await html2canvas(target, {{
                         backgroundColor: appBg,
