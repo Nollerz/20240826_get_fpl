@@ -9,15 +9,15 @@ database:
   path: ":memory:"
 
 teams:
-  corm: "3248644"
-  der: "164109"
-  dec: "133696"
-  mol: "300200"
-  pad: "2123854"
-  sean: "123776"
-  # holly: "7599865"
-  # pav: "7769581"
-  # conz: "7146168"
+  corm: "419964"
+  der: "261184"
+  dec: "361692"
+  mol: "2854691"
+  pad: "5845457"
+  sean: "4904623"
+  # holly: "7840918"
+  # pav: "8631756"
+  # conz: "7865105"
 
 queries:
   - name: "main"
