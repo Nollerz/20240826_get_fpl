@@ -18,6 +18,7 @@ from app.common import (
     load_team_values,
     load_teams,
     render_screenshot_button,
+    load_hist_gw_scores,
 )
 from app.tabs.captaincy import render_captaincy_tab
 from app.tabs.chips import render_chips_tab
@@ -72,6 +73,7 @@ team_values = load_team_values(db_path)
 df_odds_hist = load_odds_history(db_path)
 df_chips = load_chips(db_path)
 df_past = load_past_seasons(db_path)
+df_hist_gw, current_season_lbl = load_hist_gw_scores()
 
 # --- Grouped Sidebar Navigation (no radio buttons, highlighted active link) ---
 pages = {
@@ -91,7 +93,7 @@ pages = {
         st.Page(lambda: render_odds_history_tab(df_odds_hist), title="Odds History", url_path="odds-history"),
         st.Page(lambda: render_hindsight_tab(df_main), title="Hindsight XI", url_path="hindsight"),
         st.Page(lambda: render_luck_index_tab(df_main), title="xG/xA Luck Index", url_path="luck-index"),
-        st.Page(lambda: render_hall_of_fame_tab(df_past), title="Hall of Fame", url_path="hall-of-fame"),
+        st.Page(lambda: render_hall_of_fame_tab(df_past, df_main, df_hist_gw, current_season_lbl), title="Hall of Fame", url_path="hall-of-fame"),
         st.Page(lambda: render_squad_spy_tab(df_main), title="Squad Spy (GW)", url_path="squad-spy"),
         st.Page(lambda: render_transfer_timing_tab(df_transfers, df_gw, team_values), title="Transfer Timing", url_path="transfer-timing"),
     ],

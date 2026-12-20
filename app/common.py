@@ -299,6 +299,51 @@ def load_past_seasons(db_path: str) -> pd.DataFrame:
         df["manager"] = df["team"].map(TEAM_DISPLAY_MAP).fillna(df["team"])
     return df
 
+def _format_season(val) -> str:
+    """Format season code like 2425 -> '24/25'."""
+    s = str(int(val)) if isinstance(val, (int, float)) and pd.notna(val) else str(val).strip()
+    if len(s) == 4 and s.isdigit():
+        return f"{s[:2]}/{s[2:]}"
+    return s
+
+
+@st.cache_data(ttl=300)
+def load_hist_gw_scores(config_path: str = "config.yaml") -> Tuple[pd.DataFrame, str]:
+    """Load historical GW scores from fpl_hist.xlsx (excluding current_season) + return current season label."""
+    cfg_file = Path(config_path)
+    cfg = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) if cfg_file.exists() else {}
+    odds_cfg = (cfg or {}).get("odds", {})
+
+    excel_path = Path(odds_cfg.get("input_excel", "outputs/fpl_hist.xlsx"))
+    sheet_name = odds_cfg.get("sheet_name", "dataset")
+    current_season = odds_cfg.get("current_season", 2627)
+    current_season_lbl = _format_season(current_season)
+
+    empty = pd.DataFrame(columns=["season", "season_sort", "event", "manager", "pts"])
+    if not excel_path.exists():
+        return empty, current_season_lbl
+
+    df = pd.read_excel(excel_path, sheet_name=sheet_name)
+    df.columns = [str(c).strip().lower() for c in df.columns]
+
+    gw_col = next((c for c in ("gw", "event", "gameweek") if c in df.columns), None)
+    if not {"player", "season", "value"}.issubset(df.columns) or gw_col is None:
+        return empty, current_season_lbl
+
+    df["season_num"] = pd.to_numeric(df["season"], errors="coerce")
+    df = df[df["season_num"] != int(current_season)].copy()
+    df["event"] = pd.to_numeric(df[gw_col], errors="coerce")
+    df["pts"] = pd.to_numeric(df["value"], errors="coerce")
+    df = df.dropna(subset=["season_num", "event", "pts"])
+
+    df["season_sort"] = df["season_num"].astype(int)
+    df["season"] = df["season_sort"].map(_format_season)
+    df["event"] = df["event"].astype(int)
+    df["manager"] = (
+        df["player"].astype(str).str.strip().str.lower().map(ODDS_DISPLAY_MAP).fillna(df["player"])
+    )
+
+    return df[["season", "season_sort", "event", "manager", "pts"]], current_season_lbl
 
 def style_dark_table(
     df: pd.DataFrame,
