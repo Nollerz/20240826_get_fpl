@@ -134,9 +134,8 @@ def _compute_gw_records(gw_pts: pd.DataFrame, df_main: pd.DataFrame) -> List[dic
 
     second_scores = (
         gw_pts.sort_values(["season_sort", "event", "pts"], ascending=[True, True, False])
-        .groupby(["season_sort", "event"])["pts"]
-        .nth(1)
-        .reset_index()
+        .groupby(["season_sort", "event"], as_index=False)
+        .nth(1)[["season_sort", "event", "pts"]]
         .rename(columns={"pts": "gw_second"})
     )
     gw_agg = gw_agg.merge(second_scores, on=["season_sort", "event"], how="left")
