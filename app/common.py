@@ -30,10 +30,54 @@ LINE_COLORS = ["#f97316", "#eab308", "#22c55e", "#38bdf8", "#3b82f6", "#ef4444"]
 
 
 def inject_global_css() -> None:
-    """Flow st.pills horizontally and optimize layout for mobile screens."""
+    """Apply official FPL-inspired colour scheme, typography, and mobile responsiveness."""
     st.markdown(
         """
         <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+        html, body, [class*="css"] {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Punchy FPL-style headings */
+        h1 {
+            font-size: 2rem !important;
+            font-weight: 800 !important;
+            letter-spacing: -0.03em !important;
+            padding-bottom: 0.2rem !important;
+        }
+        h2, h3 {
+            font-size: 1.15rem !important;
+            font-weight: 700 !important;
+            letter-spacing: -0.02em !important;
+        }
+
+        /* FPL KPI Cards with signature mint-to-cyan top accent */
+        div[data-testid="stMetric"] {
+            background-color: #26002b;
+            border: 1px solid #4a1550;
+            border-top: 3px solid transparent;
+            border-image: linear-gradient(90deg, #00ff87, #04f5ff) 1;
+            border-radius: 0 0 8px 8px;
+            padding: 14px 16px;
+        }
+        div[data-testid="stMetricLabel"] {
+            font-size: 0.72rem !important;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #d8c8db !important;
+            font-weight: 700 !important;
+        }
+        div[data-testid="stMetricValue"] {
+            font-size: 1.55rem !important;
+            font-weight: 800 !important;
+            letter-spacing: -0.02em;
+            color: #ffffff !important;
+        }
+
+        /* Horizontal pill slicers */
         div[data-testid="stButtonGroup"] > div {
             display: flex !important;
             flex-direction: row !important;
@@ -42,7 +86,11 @@ def inject_global_css() -> None:
         }
         div[data-testid="stButtonGroup"] button {
             width: auto !important;
+            border-radius: 6px !important;
+            border-color: #4a1550 !important;
         }
+
+        /* Mobile tweaks */
         @media (max-width: 768px) {
             .block-container {
                 padding-top: 2rem !important;
@@ -60,7 +108,6 @@ def inject_global_css() -> None:
         """,
         unsafe_allow_html=True,
     )
-
 
 def get_db_path(config_path: str = "config.yaml") -> str:
     cfg_file = Path(config_path)
@@ -275,14 +322,14 @@ def style_dark_table(
     def _color_signed(val):
         if isinstance(val, (int, float)):
             if val > 0:
-                return "color: #4ade80; font-weight: 600;"
+                return "color: #00ff87; font-weight: 600;"
             if val < 0:
-                return "color: #f87171; font-weight: 600;"
+                return "color: #ff2882; font-weight: 600;"
         return "color: #ffffff;"
 
     def _color_neg_only(val):
         if isinstance(val, (int, float)) and val < 0:
-            return "color: #f87171; font-weight: 600;"
+            return "color: #ff2882; font-weight: 600;"
         return "color: #ffffff;"
 
     signed_present = [c for c in signed_cols if c in df.columns]
@@ -298,7 +345,7 @@ def style_dark_table(
     return (
         df.style.format(fmt)
         .set_properties(
-            subset=[label_col], **{"color": "#60a5fa", "font-weight": "600"}
+            subset=[label_col], **{"color": "#f9fafb", "font-weight": "600"}
         )
         .set_properties(subset=other_cols, **{"color": "#ffffff"})
         .map(_color_signed, subset=signed_present)

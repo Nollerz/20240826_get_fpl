@@ -95,8 +95,8 @@ def render_hall_of_fame_tab(df_past: pd.DataFrame) -> None:
         )
     fig.update_layout(
         title=dict(text="Historical Overall Rank by Season (Higher = Better)", font=dict(size=15, color="#ffffff")),
-        paper_bgcolor="#161922",
-        plot_bgcolor="#161922",
+        paper_bgcolor="#26002b",
+        plot_bgcolor="#26002b",
         font=dict(color="#d1d5db"),
         height=390,
         margin=dict(l=50, r=20, t=50, b=30),

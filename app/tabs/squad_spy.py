@@ -86,8 +86,8 @@ def render_squad_spy_tab(df_main: pd.DataFrame) -> None:
     st.markdown(
         """
         <style>
-        .sq-card { background: #161922; border: 1px solid #2d3240; border-radius: 8px; overflow: hidden; }
-        .sq-header { background: #1f2430; color: #60a5fa; font-weight: 700; font-size: 14px; text-align: center; padding: 6px 4px; border-bottom: 1px solid #2d3240; }
+        .sq-card { background: #26002b; border: 1px solid #4a1550; border-radius: 8px; overflow: hidden; }
+        .sq-header { background: #37003c; color: #60a5fa; font-weight: 700; font-size: 14px; text-align: center; padding: 6px 4px; border-bottom: 1px solid #4a1550; }
         .sq-total { color: #ffffff; font-weight: 700; }
         .sq-chip { background: #7c3aed; color: #ffffff; font-size: 10px; padding: 1px 5px; border-radius: 4px; margin-left: 4px; vertical-align: middle; }
         .sq-table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -99,7 +99,7 @@ def render_squad_spy_tab(df_main: pd.DataFrame) -> None:
         .sq-name { color: #e5e7eb; max-width: 98px; overflow: hidden; text-overflow: ellipsis; }
         .sq-own { width: 20px; text-align: center; }
         .sq-pts { width: 28px; text-align: right; font-weight: 600; }
-        .sq-bench-div { background: #1f2430; color: #9ca3af; font-size: 10px; font-weight: 700; text-align: center; letter-spacing: 1px; padding: 2px 0 !important; }
+        .sq-bench-div { background: #37003c; color: #9ca3af; font-size: 10px; font-weight: 700; text-align: center; letter-spacing: 1px; padding: 2px 0 !important; }
         .sq-cap { background: #eab308; color: #111827; font-size: 10px; font-weight: 800; padding: 0 4px; border-radius: 3px; margin-left: 3px; }
         .sq-vc { background: #4b5563; color: #ffffff; font-size: 10px; font-weight: 700; padding: 0 4px; border-radius: 3px; margin-left: 3px; }
         .sq-sub { background: #22c55e; color: #111827; font-size: 9px; font-weight: 800; padding: 0 3px; border-radius: 3px; margin-left: 3px; }

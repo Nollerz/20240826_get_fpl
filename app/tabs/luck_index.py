@@ -72,8 +72,8 @@ def render_luck_index_tab(df_main: pd.DataFrame) -> None:
             )
         fig_sc.update_layout(
             title=dict(text="Actual G+A vs Expected G+A (Above Line = Lucky)", font=dict(size=14, color="#ffffff")),
-            paper_bgcolor="#161922",
-            plot_bgcolor="#161922",
+            paper_bgcolor="#26002b",
+            plot_bgcolor="#26002b",
             font=dict(color="#d1d5db"),
             height=370,
             margin=dict(l=40, r=20, t=50, b=40),
@@ -109,8 +109,8 @@ def render_luck_index_tab(df_main: pd.DataFrame) -> None:
             )
         fig_ln.update_layout(
             title=dict(text="Cumulative Luck Trend (Actual G+A minus xGI)", font=dict(size=14, color="#ffffff")),
-            paper_bgcolor="#161922",
-            plot_bgcolor="#161922",
+            paper_bgcolor="#26002b",
+            plot_bgcolor="#26002b",
             font=dict(color="#d1d5db"),
             height=370,
             margin=dict(l=40, r=20, t=50, b=40),

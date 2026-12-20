@@ -79,8 +79,8 @@ def render_template_diff_tab(df_main: pd.DataFrame) -> None:
         )
         fig_bar.update_layout(
             title=dict(text="Avg Global Ownership % of Starting XI", font=dict(size=14, color="#ffffff")),
-            paper_bgcolor="#161922",
-            plot_bgcolor="#161922",
+            paper_bgcolor="#26002b",
+            plot_bgcolor="#26002b",
             font=dict(color="#d1d5db"),
             height=370,
             margin=dict(l=40, r=20, t=50, b=30),
@@ -99,7 +99,7 @@ def render_template_diff_tab(df_main: pd.DataFrame) -> None:
                 text=text_vals,
                 texttemplate="%{text}",
                 textfont=dict(color="#ffffff", size=12),
-                colorscale=[[0, "#161922"], [0.5, "#1d4ed8"], [1, "#22c55e"]],
+                colorscale=[[0, "#26002b"], [0.5, "#1d4ed8"], [1, "#22c55e"]],
                 zmin=0,
                 zmax=100,
                 showscale=False,
@@ -107,8 +107,8 @@ def render_template_diff_tab(df_main: pd.DataFrame) -> None:
         )
         fig_hm.update_layout(
             title=dict(text="Squad Overlap % (15-Man Squad Copycat Detector)", font=dict(size=14, color="#ffffff")),
-            paper_bgcolor="#161922",
-            plot_bgcolor="#161922",
+            paper_bgcolor="#26002b",
+            plot_bgcolor="#26002b",
             font=dict(color="#d1d5db"),
             height=370,
             margin=dict(l=40, r=20, t=50, b=30),

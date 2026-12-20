@@ -163,7 +163,7 @@ def _build_bump_chart(
                 line=dict(color=color, width=2.5),
                 marker=dict(
                     size=24,
-                    color="#161922",
+                    color="#26002b",
                     line=dict(color=color, width=2.5),
                 ),
                 connectgaps=False,
@@ -172,8 +172,8 @@ def _build_bump_chart(
         )
 
     fig.update_layout(
-        paper_bgcolor="#161922",
-        plot_bgcolor="#161922",
+        paper_bgcolor="#26002b",
+        plot_bgcolor="#26002b",
         font=dict(color="#d1d5db"),
         height=380,
         margin=dict(l=30, r=20, t=40, b=30),
@@ -207,8 +207,8 @@ def render_mom_tab(df_main: pd.DataFrame) -> None:
         """
         <style>
         .mom-wrap {
-            background: #161922;
-            border: 1px solid #2d3240;
+            background: #26002b;
+            border: 1px solid #4a1550;
             border-radius: 8px;
             overflow-x: auto;
             margin-bottom: 12px;
@@ -235,14 +235,14 @@ def render_mom_tab(df_main: pd.DataFrame) -> None:
         }
 
         .mom-lbl-hdr {
-            background: #1f2430;
+            background: #37003c;
             color: #ffffff;
             font-weight: 700;
             text-align: left !important;
             width: 110px;
         }
         .mom-col {
-            background: #1f2430;
+            background: #37003c;
             color: #60a5fa;
             font-weight: 700;
             min-width: 56px;

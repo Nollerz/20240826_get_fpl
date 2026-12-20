@@ -174,53 +174,10 @@ def render_summary_tab(
         )
 
         st.divider()
-        if st.button("Refresh Data", key="refresh_summary", width="stretch"):
-            st.cache_data.clear()
-            st.rerun()
+
             
     with left_col:
-        # --- Top KPI Callouts ---
-        k1, k2, k3, k4 = st.columns(4)
-
-        if not df_gw_table.empty:
-            gw_top = df_gw_table.iloc[0]
-            gw_gap = int(gw_top["GW Points"] - df_gw_table.iloc[1]["GW Points"]) if len(df_gw_table) > 1 else 0
-            k1.metric(
-                "GW Leader",
-                f"{gw_top[gw_label]} ({int(gw_top['GW Points'])})",
-                f"+{gw_gap} ahead of 2nd",
-            )
-
-        if not df_month_table.empty:
-            m_bot = df_month_table.iloc[-1]
-            m_safe_gap = int(df_month_table.iloc[-2]["Points this Month"] - m_bot["Points this Month"]) if len(df_month_table) > 1 else 0
-            k2.metric(
-                "Month Forfeit Watch",
-                f"{m_bot[month_label]} ({int(m_bot['Points this Month'])})",
-                f"-{m_safe_gap} pts from safety",
-                delta_color="inverse",
-            )
-
-        if not df_total_table.empty:
-            t_top = df_total_table.iloc[0]
-            t_gap = int(t_top["Total Points"] - df_total_table.iloc[1]["Total Points"]) if len(df_total_table) > 1 else 0
-            k3.metric(
-                "League Leader",
-                f"{t_top['Total']} ({int(t_top['Total Points']):,})",
-                f"+{t_gap} pts clear",
-            )
-
-            fav_row = df_total_table.iloc[0]
-            k4.metric(
-                "Title Odds Leader",
-                f"{fav_row['Total']} ({fav_row['Win Odds']})",
-                f"Bottom: {df_total_table.iloc[-1]['Total']} ({df_total_table.iloc[-1]['Lose Odds']})",
-                delta_color="off",
-            )
-
-        st.divider()
-        
-        # 1. GW Points
+        # 1. Compute all three tables first
         gw_filter = selected_gws if selected_gws else available_gws
         gw_label = (
             "GW (All)"
@@ -243,20 +200,6 @@ def render_summary_tab(
             }
         )
 
-        st.subheader("GW Points")
-        st.caption(f"FPL Benchmarks — Avg: **{gw_avg:,}** | Best: **{gw_best:,}**")
-        st.dataframe(
-            style_dark_table(
-                df_gw_table,
-                label_col=gw_label,
-                signed_cols=["Points Safe", "vs Avg", "vs Best"],
-                red_if_neg_cols=["Transfer Cost", "vs Avg", "vs Best"],
-            ),
-            hide_index=True,
-            width="stretch",
-        )
-
-        # 2. Month Points
         month_label = (
             "Month (All)" if not selected_months else ", ".join(sorted(selected_months))
         )
@@ -275,20 +218,6 @@ def render_summary_tab(
             }
         )
 
-        st.subheader("Month Points")
-        st.caption(f"FPL Benchmarks — Avg: **{m_avg:,}** | Best: **{m_best:,}**")
-        st.dataframe(
-            style_dark_table(
-                df_month_table,
-                label_col=month_label,
-                signed_cols=["Points Safe", "vs Avg", "vs Best"],
-                red_if_neg_cols=["Transfer Cost", "vs Avg", "vs Best"],
-            ),
-            hide_index=True,
-            width="stretch",
-        )
-
-        # 3. Total Points
         df_total_table, t_avg, t_best = build_total_table(df_main, df_gw, df_odds)
         df_total_table = df_total_table.rename(
             columns={
@@ -303,6 +232,74 @@ def render_summary_tab(
                 "bookies_odds": "Win Odds",
                 "bookies_odds_last_place": "Lose Odds",
             }
+        )
+
+        # 2. Top KPI Callouts
+        k1, k2, k3, k4 = st.columns(4)
+
+        if not df_gw_table.empty:
+            gw_top = df_gw_table.iloc[0]
+            gw_gap = int(gw_top["GW Points"] - df_gw_table.iloc[1]["GW Points"]) if len(df_gw_table) > 1 else 0
+            k1.metric(
+                "GW Leader",
+                f"{gw_top[gw_label]} ({int(gw_top['GW Points'])})",
+                f"+{gw_gap} ahead of 2nd",
+            )
+
+        if not df_month_table.empty:
+            m_bot = df_month_table.iloc[-1]
+            m_safe_gap = int(df_month_table.iloc[-2]["Points this Month"] - m_bot["Points this Month"]) if len(df_month_table) > 1 else 0
+            k2.metric(
+                "Month Forfeit Watch",
+                f"{m_bot[month_label]} ({int(m_bot['Points this Month'])})",
+                f"-{m_safe_gap} pts from safety",
+                delta_color="normal",
+            )
+
+        if not df_total_table.empty:
+            t_top = df_total_table.iloc[0]
+            t_gap = int(t_top["Total Points"] - df_total_table.iloc[1]["Total Points"]) if len(df_total_table) > 1 else 0
+            k3.metric(
+                "League Leader",
+                f"{t_top['Total']} ({int(t_top['Total Points']):,})",
+                f"+{t_gap} pts clear",
+            )
+
+            fav_row = df_total_table.iloc[0]
+            k4.metric(
+                "Title Odds Leader",
+                f"{fav_row['Total']} ({fav_row['Win Odds']})",
+                f"Bottom: {df_total_table.iloc[-1]['Total']} ({df_total_table.iloc[-1]['Lose Odds']})",
+                delta_color="off",
+            )
+
+        st.divider()
+
+        # 3. Render Tables
+        st.subheader("GW Points")
+        st.caption(f"FPL Benchmarks — Avg: **{gw_avg:,}** | Best: **{gw_best:,}**")
+        st.dataframe(
+            style_dark_table(
+                df_gw_table,
+                label_col=gw_label,
+                signed_cols=["Points Safe", "vs Avg", "vs Best"],
+                red_if_neg_cols=["Transfer Cost", "vs Avg", "vs Best"],
+            ),
+            hide_index=True,
+            width="stretch",
+        )
+
+        st.subheader("Month Points")
+        st.caption(f"FPL Benchmarks — Avg: **{m_avg:,}** | Best: **{m_best:,}**")
+        st.dataframe(
+            style_dark_table(
+                df_month_table,
+                label_col=month_label,
+                signed_cols=["Points Safe", "vs Avg", "vs Best"],
+                red_if_neg_cols=["Transfer Cost", "vs Avg", "vs Best"],
+            ),
+            hide_index=True,
+            width="stretch",
         )
 
         st.subheader("Total Points")

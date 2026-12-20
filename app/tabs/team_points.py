@@ -92,19 +92,19 @@ def render_team_points_tab(df_main: pd.DataFrame, df_teams: pd.DataFrame) -> Non
         """
         <style>
         .tp-card {
-            background: #161922;
-            border: 1px solid #2d3240;
+            background: #26002b;
+            border: 1px solid #4a1550;
             border-radius: 8px;
             overflow: hidden;
         }
         .tp-header {
-            background: #1f2430;
+            background: #37003c;
             color: #60a5fa;
             font-weight: 700;
             font-size: 15px;
             text-align: center;
             padding: 6px 4px;
-            border-bottom: 1px solid #2d3240;
+            border-bottom: 1px solid #4a1550;
         }
         .tp-table {
             width: 100%;

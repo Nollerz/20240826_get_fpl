@@ -48,11 +48,11 @@ st.markdown(
     """
     <style>
     [data-testid="stSidebarNavLink"][aria-current="page"] {
-        background-color: rgba(96, 165, 250, 0.16) !important;
-        border-left: 3px solid #60a5fa !important;
+    background-color: rgba(0, 255, 135, 0.12) !important;
+    border-left: 3px solid #00ff87 !important;
     }
     [data-testid="stSidebarNavLink"][aria-current="page"] span {
-        color: #60a5fa !important;
+        color: #00ff87 !important;
         font-weight: 700 !important;
     }
     </style>

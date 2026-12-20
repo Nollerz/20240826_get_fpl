@@ -104,8 +104,8 @@ def render_fun_stats_tab(df_main: pd.DataFrame, df_transfers: pd.DataFrame) -> N
         """
         <style>
         .fs-wrap {
-            background: #161922;
-            border: 1px solid #2d3240;
+            background: #26002b;
+            border: 1px solid #4a1550;
             border-radius: 8px;
             overflow-x: auto;
             margin-bottom: 14px;
@@ -116,9 +116,9 @@ def render_fun_stats_tab(df_main: pd.DataFrame, df_transfers: pd.DataFrame) -> N
             font-size: 13px;
         }
         .fs-table th {
-            background: #1f2430;
+            background: #37003c;
             padding: 7px 10px;
-            border-bottom: 1px solid #2d3240;
+            border-bottom: 1px solid #4a1550;
             white-space: nowrap;
         }
         .fs-sec {
@@ -137,7 +137,7 @@ def render_fun_stats_tab(df_main: pd.DataFrame, df_transfers: pd.DataFrame) -> N
             text-align: center;
             font-weight: 700;
             width: 145px;
-            border-left: 1px solid #2d3240;
+            border-left: 1px solid #4a1550;
         }
         .fs-best-hdr { color: #4ade80; }
         .fs-worst-hdr { color: #f87171; }
@@ -157,13 +157,13 @@ def render_fun_stats_tab(df_main: pd.DataFrame, df_transfers: pd.DataFrame) -> N
             text-align: center;
             color: #4ade80;
             font-weight: 600;
-            border-left: 1px solid #2d3240;
+            border-left: 1px solid #4a1550;
         }
         .fs-worst {
             text-align: center;
             color: #f87171;
             font-weight: 600;
-            border-left: 1px solid #2d3240;
+            border-left: 1px solid #4a1550;
         }
         </style>
         """,

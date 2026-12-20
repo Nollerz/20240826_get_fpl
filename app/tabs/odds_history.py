@@ -28,8 +28,8 @@ def _build_prob_chart(
         )
     fig.update_layout(
         title=dict(text=title, font=dict(size=15, color="#ffffff")),
-        paper_bgcolor="#161922",
-        plot_bgcolor="#161922",
+        paper_bgcolor="#26002b",
+        plot_bgcolor="#26002b",
         font=dict(color="#d1d5db"),
         height=360,
         margin=dict(l=40, r=20, t=50, b=30),

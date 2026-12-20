@@ -177,7 +177,7 @@ def _build_rank_bump_chart(
                 line=dict(color=color, width=2.2),
                 marker=dict(
                     size=marker_size,
-                    color="#161922",
+                    color="#26002b",
                     line=dict(color=color, width=2.2),
                 ),
                 connectgaps=False,
@@ -186,8 +186,8 @@ def _build_rank_bump_chart(
         )
 
     fig.update_layout(
-        paper_bgcolor="#161922",
-        plot_bgcolor="#161922",
+        paper_bgcolor="#26002b",
+        plot_bgcolor="#26002b",
         font=dict(color="#d1d5db"),
         height=390,
         margin=dict(l=30, r=20, t=40, b=30),
@@ -248,8 +248,8 @@ def _build_gap_to_first_chart(
         )
 
     fig.update_layout(
-        paper_bgcolor="#161922",
-        plot_bgcolor="#161922",
+        paper_bgcolor="#26002b",
+        plot_bgcolor="#26002b",
         font=dict(color="#d1d5db"),
         height=390,
         margin=dict(l=40, r=20, t=40, b=30),
@@ -281,8 +281,8 @@ def render_wow_tab(df_main: pd.DataFrame) -> None:
         """
         <style>
         .wow-wrap {
-            background: #161922;
-            border: 1px solid #2d3240;
+            background: #26002b;
+            border: 1px solid #4a1550;
             border-radius: 8px;
             overflow-x: auto;
             margin-bottom: 12px;
@@ -308,31 +308,31 @@ def render_wow_tab(df_main: pd.DataFrame) -> None:
             z-index: 2;
             text-align: left !important;
             padding-left: 8px;
-            border-right: 1px solid #2d3240;
+            border-right: 1px solid #4a1550;
         }
         .wow-lbl-hdr {
-            background: #1f2430;
+            background: #37003c;
             color: #ffffff;
             font-weight: 700;
         }
         .wow-col {
-            background: #1f2430;
+            background: #37003c;
             color: #60a5fa;
             font-weight: 700;
         }
         .wow-mgr {
-            background: #161922;
+            background: #26002b;
             color: #60a5fa;
             font-weight: 600;
         }
         .wow-val { color: #e5e7eb; }
         .wow-win-lbl {
-            background: #161922;
+            background: #26002b;
             color: #4ade80;
             font-weight: 700;
         }
         .wow-lose-lbl {
-            background: #161922;
+            background: #26002b;
             color: #f87171;
             font-weight: 700;
         }
@@ -352,7 +352,7 @@ def render_wow_tab(df_main: pd.DataFrame) -> None:
         }
         .wow-rc-table tr:last-child td { border-bottom: none; }
         .wow-rc-lbl-hdr {
-            background: #1f2430;
+            background: #37003c;
             color: #ffffff;
             font-weight: 700;
             text-align: left !important;

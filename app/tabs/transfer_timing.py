@@ -112,8 +112,8 @@ def render_transfer_timing_tab(
         """
         <style>
         .tt-wrap {
-            background: #161922;
-            border: 1px solid #2d3240;
+            background: #26002b;
+            border: 1px solid #4a1550;
             border-radius: 8px;
             overflow-x: auto;
             margin-bottom: 16px;
@@ -145,10 +145,10 @@ def render_transfer_timing_tab(
         .tt-tv {
             color: #ffffff;
             font-weight: 700;
-            border-left: 1px solid #161922;
+            border-left: 1px solid #26002b;
         }
         .tt-row-hdr {
-            background: #1f2430;
+            background: #37003c;
             color: #ffffff;
             font-weight: 700;
             text-align: left !important;
@@ -156,7 +156,7 @@ def render_transfer_timing_tab(
             width: 115px;
         }
         .tt-mgr {
-            background: #1f2430;
+            background: #37003c;
             color: #60a5fa;
             font-weight: 700;
             width: 68px;
