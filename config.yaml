@@ -1,0 +1,31 @@
+api:
+  base_url: "https://fantasy.premierleague.com/api"
+  timeout_seconds: 10
+  max_retries: 3
+  backoff_factor: 1.0
+
+database:
+  # Set to ":memory:" for in-memory only, or a path like "outputs/fpl.db" to persist
+  path: ":memory:"
+
+teams:
+  corm: "3248644"
+  der: "164109"
+  dec: "133696"
+  mol: "300200"
+  pad: "2123854"
+  sean: "123776"
+  # holly: "7599865"
+  # pav: "7769581"
+  # conz: "7146168"
+
+queries:
+  - name: "main"
+    sql_path: "queries/live/get_main_output.sql"
+    output_csv: "outputs/raw_data/main.csv"
+  - name: "gw_stats"
+    sql_path: "queries/live/get_gw_stats.sql"
+    output_csv: "outputs/raw_data/gw_stats.csv"
+  - name: "transfers"
+    sql_path: "queries/live/get_transfers.sql"
+    output_csv: "outputs/raw_data/transfers.csv"
