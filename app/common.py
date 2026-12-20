@@ -4,8 +4,8 @@ from typing import Dict, Tuple
 
 import pandas as pd
 import streamlit as st
-import yaml
 import streamlit.components.v1 as components
+import yaml
 
 TEAM_DISPLAY_MAP: Dict[str, str] = {
     "pad": "Paddy",
@@ -24,6 +24,9 @@ ODDS_DISPLAY_MAP: Dict[str, str] = {
     "der": "Derek",
     "nolan": "Nolan",
 }
+
+BADGE_URL = "https://resources.premierleague.com/premierleague/badges/70/t{code}.png"
+LINE_COLORS = ["#f97316", "#eab308", "#22c55e", "#38bdf8", "#3b82f6", "#ef4444"]
 
 
 def inject_global_css() -> None:
@@ -45,6 +48,7 @@ def inject_global_css() -> None:
         unsafe_allow_html=True,
     )
 
+
 def get_db_path(config_path: str = "config.yaml") -> str:
     cfg_file = Path(config_path)
     if cfg_file.exists():
@@ -54,20 +58,52 @@ def get_db_path(config_path: str = "config.yaml") -> str:
     return "outputs/fpl.db"
 
 
+def _get_tables(conn: sqlite3.Connection) -> set:
+    return {
+        r[0]
+        for r in conn.execute(
+            "select name from sqlite_master where type='table'"
+        ).fetchall()
+    }
+
+
 @st.cache_data(ttl=300)
 def load_data(
     db_path: str,
 ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     with sqlite3.connect(db_path) as conn:
+        tables = _get_tables(conn)
         df_main = pd.read_sql_query("select * from out_main", conn)
         df_gw = pd.read_sql_query("select * from out_gw_stats", conn)
 
-        tables = {
-            r[0]
-            for r in conn.execute(
-                "select name from sqlite_master where type='table'"
-            ).fetchall()
-        }
+        # Ensure is_captain / is_vice_captain are present even on older fpl.db builds
+        if (
+            "is_captain" not in df_main.columns
+            or "is_vice_captain" not in df_main.columns
+        ) and "df_picks" in tables:
+            df_picks = pd.read_sql_query(
+                """
+                select
+                    team
+                    ,event
+                    ,element as pl_player_id
+                    ,is_captain
+                    ,is_vice_captain
+                from
+                    df_picks
+                """,
+                conn,
+            )
+            df_main = df_main.merge(
+                df_picks,
+                on=["team", "event", "pl_player_id"],
+                how="left",
+            )
+
+        for col in ("is_captain", "is_vice_captain"):
+            if col not in df_main.columns:
+                df_main[col] = 0
+            df_main[col] = df_main[col].fillna(0).astype(int)
 
         df_transfers = (
             pd.read_sql_query("select * from out_transfers", conn)
@@ -123,6 +159,86 @@ def load_data(
     return df_main, df_gw, df_odds, df_transfers
 
 
+@st.cache_data(ttl=300)
+def load_teams(db_path: str) -> pd.DataFrame:
+    with sqlite3.connect(db_path) as conn:
+        if "df_teams" not in _get_tables(conn):
+            return pd.DataFrame(columns=["id", "name", "short_name", "code"])
+        return pd.read_sql_query(
+            "select id, name, short_name, code from df_teams", conn
+        )
+
+
+@st.cache_data(ttl=300)
+def load_team_values(db_path: str) -> Dict[str, float]:
+    """Return latest team value (£m) per manager display name from df_current."""
+    with sqlite3.connect(db_path) as conn:
+        if "df_current" not in _get_tables(conn):
+            return {}
+        df = pd.read_sql_query(
+            """
+            select
+                a.team
+                ,a.value
+            from
+                df_current as a
+                    inner join (
+                        select team, max(event) as max_event
+                        from df_current
+                        group by team
+                    ) as b
+                        on a.team = b.team
+                        and a.event = b.max_event
+            """,
+            conn,
+        )
+    if df.empty or "value" not in df.columns:
+        return {}
+    df["manager"] = df["team"].map(TEAM_DISPLAY_MAP).fillna(df["team"])
+    return {
+        row["manager"]: round(float(row["value"]) / 10.0, 1)
+        for _, row in df.iterrows()
+        if pd.notna(row["value"])
+    }
+
+
+@st.cache_data(ttl=300)
+def load_odds_history(db_path: str) -> pd.DataFrame:
+    with sqlite3.connect(db_path) as conn:
+        if "odds_tunable" not in _get_tables(conn):
+            return pd.DataFrame()
+        df = pd.read_sql_query("select * from odds_tunable", conn)
+    if not df.empty:
+        df["manager"] = (
+            df["manager"].str.lower().map(ODDS_DISPLAY_MAP).fillna(df["manager"])
+        )
+    return df
+
+
+@st.cache_data(ttl=300)
+def load_chips(db_path: str) -> pd.DataFrame:
+    with sqlite3.connect(db_path) as conn:
+        if "df_chips" not in _get_tables(conn):
+            return pd.DataFrame(columns=["name", "time", "event", "team", "team_id"])
+        df = pd.read_sql_query("select * from df_chips", conn)
+    if not df.empty:
+        df["manager"] = df["team"].map(TEAM_DISPLAY_MAP).fillna(df["team"])
+    return df
+
+
+@st.cache_data(ttl=300)
+def load_past_seasons(db_path: str) -> pd.DataFrame:
+    with sqlite3.connect(db_path) as conn:
+        if "df_past" not in _get_tables(conn):
+            return pd.DataFrame(
+                columns=["season_name", "total_points", "rank", "team", "team_id"]
+            )
+        df = pd.read_sql_query("select * from df_past", conn)
+    if not df.empty:
+        df["manager"] = df["team"].map(TEAM_DISPLAY_MAP).fillna(df["team"])
+    return df
+
+
 def style_dark_table(
     df: pd.DataFrame,
     label_col: str,
@@ -175,6 +291,7 @@ def style_dark_table(
         .map(_color_signed, subset=signed_present)
         .map(_color_neg_only, subset=neg_only_present)
     )
+
 
 def render_screenshot_button(label: str = "Download Page Image") -> None:
     """Render a button that captures the current Streamlit page as a full-height PNG."""
@@ -247,41 +364,3 @@ def render_screenshot_button(label: str = "Download Page Image") -> None:
         """,
         height=48,
     )
-
-@st.cache_data(ttl=300)
-def load_teams(db_path: str) -> pd.DataFrame:
-    with sqlite3.connect(db_path) as conn:
-        return pd.read_sql_query(
-            "select id, name, short_name, code from df_teams",
-            conn,
-        )
-
-@st.cache_data(ttl=300)
-def load_team_values(db_path: str) -> Dict[str, float]:
-    """Return latest team value (£m) per manager display name from df_current."""
-    with sqlite3.connect(db_path) as conn:
-        df = pd.read_sql_query(
-            """
-            select
-                a.team
-                ,a.value
-            from
-                df_current as a
-                    inner join (
-                        select team, max(event) as max_event
-                        from df_current
-                        group by team
-                    ) as b
-                        on a.team = b.team
-                        and a.event = b.max_event
-            """,
-            conn,
-        )
-    if df.empty or "value" not in df.columns:
-        return {}
-    df["manager"] = df["team"].map(TEAM_DISPLAY_MAP).fillna(df["team"])
-    return {
-        row["manager"]: round(float(row["value"]) / 10.0, 1)
-        for _, row in df.iterrows()
-        if pd.notna(row["value"])
-    }    

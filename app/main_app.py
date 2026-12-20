@@ -11,24 +11,35 @@ import streamlit as st
 from app.common import (
     get_db_path,
     inject_global_css,
+    load_chips,
     load_data,
+    load_odds_history,
+    load_past_seasons,
     load_team_values,
     load_teams,
     render_screenshot_button,
 )
-from app.tabs.summary import render_summary_tab
-from app.tabs.transfers import render_transfers_tab
-from app.tabs.team_points import render_team_points_tab
-from app.tabs.player_points import render_player_points_tab
+from app.tabs.captaincy import render_captaincy_tab
+from app.tabs.chips import render_chips_tab
 from app.tabs.fun_stats import render_fun_stats_tab
-from app.tabs.transfer_timing import render_transfer_timing_tab
+from app.tabs.hall_of_fame import render_hall_of_fame_tab
+from app.tabs.hindsight import render_hindsight_tab
+from app.tabs.luck_index import render_luck_index_tab
 from app.tabs.mom import render_mom_tab
+from app.tabs.odds_history import render_odds_history_tab
+from app.tabs.player_points import render_player_points_tab
+from app.tabs.squad_spy import render_squad_spy_tab
+from app.tabs.summary import render_summary_tab
+from app.tabs.team_points import render_team_points_tab
+from app.tabs.template_diff import render_template_diff_tab
+from app.tabs.transfer_timing import render_transfer_timing_tab
+from app.tabs.transfers import render_transfers_tab
 from app.tabs.wow import render_wow_tab
 
 st.set_page_config(
     page_title="FPL Minileague Dashboard",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 inject_global_css()
 
@@ -37,58 +48,80 @@ if not Path(db_path).exists():
     st.error(f"Database not found at `{db_path}`. Run `python main.py` first.")
     st.stop()
 
+# Load shared datasets (cached)
 df_main, df_gw, df_odds, df_transfers = load_data(db_path)
 df_teams = load_teams(db_path)
 team_values = load_team_values(db_path)
+df_odds_hist = load_odds_history(db_path)
+df_chips = load_chips(db_path)
+df_past = load_past_seasons(db_path)
 
-title_col, btn_col = st.columns([5, 1.3])
+# --- Sidebar Navigation ---
+st.sidebar.title("FPL Minileague")
+
+VIEWS = [
+    "Summary",
+    "Squad Spy (GW)",
+    "MoM",
+    "WoW",
+    "Transfers",
+    "Transfer Timing",
+    "Team Points",
+    "Player Points",
+    "Fun Stats",
+    "Odds History",
+    "Captaincy",
+    "Chips & ROI",
+    "Hindsight XI",
+    "xG/xA Luck Index",
+    "Template vs Diff",
+    "Hall of Fame",
+]
+
+selected_view = st.sidebar.radio("Views", options=VIEWS, index=0)
+
+st.sidebar.divider()
+if st.sidebar.button("Refresh Data", width="stretch"):
+    st.cache_data.clear()
+    st.rerun()
+
+# --- Header + Screenshot Button ---
+title_col, btn_col = st.columns([5, 1.4])
 with title_col:
-    st.title("Millwall's Lost Sons")
+    st.title(selected_view)
 with btn_col:
     render_screenshot_button()
 
-(
-    tab_summary,
-    tab_transfers,
-    tab_team_points,
-    tab_player_points,
-    tab_fun_stats,
-    tab_transfer_timing,
-    tab_mom,
-    tab_wow,
-) = st.tabs(
-    [
-        "Summary",
-        "Transfers",
-        "Team Points",
-        "Player Points",
-        "Fun Stats",
-        "Transfer Timing",
-        "MoM",
-        "WoW",
-    ]
-)
-
-with tab_wow:
-    render_wow_tab(df_main)
-
-with tab_mom:
-    render_mom_tab(df_main)
-
-with tab_transfer_timing:
-    render_transfer_timing_tab(df_transfers, df_gw, team_values)
-
-with tab_summary:
+# --- Route to Selected View ---
+if selected_view == "Summary":
     render_summary_tab(df_main, df_gw, df_odds)
-
-with tab_transfers:
+elif selected_view == "Squad Spy (GW)":
+    render_squad_spy_tab(df_main)
+elif selected_view == "MoM":
+    render_mom_tab(df_main)
+elif selected_view == "WoW":
+    render_wow_tab(df_main)
+elif selected_view == "Transfers":
     render_transfers_tab(df_transfers)
-
-with tab_team_points:
+elif selected_view == "Transfer Timing":
+    render_transfer_timing_tab(df_transfers, df_gw, team_values)
+elif selected_view == "Team Points":
     render_team_points_tab(df_main, df_teams)
-
-with tab_player_points:
+elif selected_view == "Player Points":
     render_player_points_tab(df_main)
-
-with tab_fun_stats:
+elif selected_view == "Fun Stats":
     render_fun_stats_tab(df_main, df_transfers)
+elif selected_view == "Odds History":
+    render_odds_history_tab(df_odds_hist)
+elif selected_view == "Captaincy":
+    render_captaincy_tab(df_main)
+elif selected_view == "Chips & ROI":
+    render_chips_tab(df_main, df_chips)
+elif selected_view == "Hindsight XI":
+    render_hindsight_tab(df_main)
+elif selected_view == "xG/xA Luck Index":
+    render_luck_index_tab(df_main)
+elif selected_view == "Template vs Diff":
+    render_template_diff_tab(df_main)
+elif selected_view == "Hall of Fame":
+    render_hall_of_fame_tab(df_past)
