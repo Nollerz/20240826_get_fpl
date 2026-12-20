@@ -32,7 +32,7 @@ with
             ,max(selected)                     as sum_selected
             ,max(transfers_in)                 as sum_transfers_in
             ,max(transfers_out)                as sum_transfers_out
-            ,max(defensive_contribution) as sum_defcon_total
+            ,max(defensive_contribution)       as sum_defcon_total
         from
             df_player_points as a
         group by
@@ -81,12 +81,12 @@ with
     ,get_player_details_a as (--get player details (name, current gw points, etc)
         select
             a.id
-            ,a.first_name	
-            ,a.second_name	
-            ,a.player_team	
-            ,a.team_code	
-            ,a.web_name	
-            ,a.event_points	
+            ,a.first_name
+            ,a.second_name
+            ,a.player_team
+            ,a.team_code
+            ,a.web_name
+            ,a.event_points
             ,a.selected_by_percent
             ,a.element_type
         from
@@ -97,7 +97,6 @@ with
     ,get_player_details as (--join onto main dataset
         select
             a.*
-
             ,b.id as pl_player_id
             ,b.first_name
             ,b.second_name
@@ -138,10 +137,6 @@ with
             ,case when b.name = '3xc' then 1 else 0 end as is_chip_triple_captain
             ,case when b.name = 'freehit' then 1 else 0 end as is_chip_freehit
             ,case when b.name = 'bboost' then 1 else 0 end as is_chip_benchboost
-            ,0 as is_chip_wildcard
-            ,0 as is_chip_triple_captain
-            ,0 as is_chip_freehit
-            ,0 as is_chip_benchboost
         from
             get_event_transfers as a
                 left join df_chips as b
@@ -149,7 +144,7 @@ with
                     and a.team = b.team
     )
 
-    ,get_if_captain_benched_a as (--get if captian was benched in gw
+    ,get_if_captain_benched_a as (--get if captain was benched in gw
         select
             event
             ,team
@@ -214,7 +209,7 @@ with
             a.*
             ,coalesce(b.finished_,1) as finished_
         from
-           get_months as a 
+            get_months as a
                 left join get_fixtures_finish_b as b on 1=1
                     and a.event = b.event
                     and a.player_team = b.team_
@@ -227,29 +222,29 @@ with
             ,case
                 when 1=1
                     and is_bench_captain = 1
-                    and is_vice_captain = 1 
-                    and is_chip_triple_captain = 1 
+                    and is_vice_captain = 1
+                    and is_chip_triple_captain = 1
                 then sum_total_points * 3
 
                 when 1=1
                     and is_bench_captain = 1
-                    and is_vice_captain = 1 
+                    and is_vice_captain = 1
                 then sum_total_points * 2
 
                 when 1=1
-                    and is_captain = 1 
-                    and is_chip_triple_captain = 1 
+                    and is_captain = 1
+                    and is_chip_triple_captain = 1
                 then sum_total_points * 3
                 when 1=1
-                    and is_captain = 1 
+                    and is_captain = 1
                 then sum_total_points * 2
                 when 1=1
-                    and a.position in (12,13,14,15) 
-                    and is_chip_benchboost = 0 
+                    and a.position in (12,13,14,15)
+                    and is_chip_benchboost = 0
                 then 0
                 else sum_total_points
             end as total_points_active
-            ,case 
+            ,case
                 when month_ = 'August'        then '01. August'
                 when month_ = 'September'     then '02. September'
                 when month_ = 'October'       then '03. October'
@@ -262,7 +257,7 @@ with
                 when month_ = 'May'           then '10. May'
                 else '09. other'
             end as month_order
-            ,case 
+            ,case
                 when element_type = 1 then '01. goalkeeper'
                 when element_type = 2 then '02. defender'
                 when element_type = 3 then '03. midfielder'
@@ -280,12 +275,12 @@ with
         from
             get_custom_fields_a as a
     )
-    
+
     ,get_if_auto_sub_in as (
-        select 
+        select
             a.*
             ,case when b.team is null then 0 else 1 end as is_auto_sub_in
-        from 
+        from
             get_custom_fields_b as a
                 left join df_picks_autosubs as b
                     on a.team = b.team
@@ -360,7 +355,7 @@ with
         union all select cast('14. get_fixtures_finish' as varchar(50)), count(*) as count_ from get_fixtures_finish
         union all select cast('97. get_custom_fields_a' as varchar(50)), count(*) as count_ from get_custom_fields_a
         union all select cast('98. get_custom_fields_b' as varchar(50)), count(*) as count_ from get_custom_fields_b
-        union all select cast('99. get_output' as varchar(50)), count(*) as count_ from get_output 
+        union all select cast('99. get_output' as varchar(50)), count(*) as count_ from get_output
     )
 --select * from check_counts order by 1
 select * from get_output

@@ -5,17 +5,17 @@ with
             --,element_in as element
             --,'transfer in' as type_
         from
-            df_transfers 
+            df_transfers
     )
     ,get_player_details_a as (--get player details (name, current gw points, etc)
         select
             a.id
-            ,a.first_name	
-            ,a.second_name	
-            ,a.player_team	
-            ,a.team_code	
-            ,a.web_name	
-            ,a.event_points	
+            ,a.first_name
+            ,a.second_name
+            ,a.player_team
+            ,a.team_code
+            ,a.web_name
+            ,a.event_points
             ,a.selected_by_percent
             ,a.element_type
         from
@@ -23,7 +23,7 @@ with
         where 1=1
             and (
                 a.id in (select element_in from tb1)
-                or 
+                or
                 a.id in (select element_out from tb1)
             )
     )
@@ -78,7 +78,7 @@ with
         where 1=1
             and (
                 a.element in (select element_in from tb1)
-                or 
+                or
                 a.element in (select element_out from tb1)
             )
         group by
@@ -100,14 +100,13 @@ with
     )
 
 
-select *
-,strftime('%Y-%m-%d %H:%M', time) as time_
- from player_gw_points
-
-
---player_gw_points
+select
+    *
+    ,strftime('%Y-%m-%d %H:%M', time) as time_
+from
+    player_gw_points
 
 --where 1=1
-    --and event = 6 
+    --and event = 6
     --and event_transfer = 1
-    --and team = 'corm' 
+    --and team = 'corm'
