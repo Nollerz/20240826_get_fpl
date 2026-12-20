@@ -247,3 +247,11 @@ def render_screenshot_button(label: str = "Download Page Image") -> None:
         """,
         height=48,
     )
+
+@st.cache_data(ttl=300)
+def load_teams(db_path: str) -> pd.DataFrame:
+    with sqlite3.connect(db_path) as conn:
+        return pd.read_sql_query(
+            "select id, name, short_name, code from df_teams",
+            conn,
+        )
