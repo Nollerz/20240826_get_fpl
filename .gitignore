@@ -1,3 +1,24 @@
-/000_archive
-/.ipynb_checkpoints
-/outputs
+# Archive & local outputs (ignore everything in outputs EXCEPT the DB & history)
+/000_archive/
+/outputs/*
+!/outputs/fpl.db
+!/outputs/fpl_hist.xlsx
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Streamlit & Secrets (ignore secrets only, keep .streamlit/config.toml if you add one)
+.env
+.streamlit/secrets.toml
+
+# OS / Editor
+.DS_Store
+Thumbs.db
