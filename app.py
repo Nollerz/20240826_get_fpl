@@ -94,8 +94,8 @@ def aggregate_period(
     if df.empty:
         return pd.DataFrame(), 0, 0
 
-    events_in_slice = df["event"].dropna().unique()
-    gw_slice = df_gw[df_gw["id"].isin(events_in_slice)]
+    events_in_slice = df["event"].dropna().astype(int).unique()
+    gw_slice = df_gw[df_gw["id"].dropna().astype(int).isin(events_in_slice)]
     avg_benchmark = int(gw_slice["average_entry_score"].fillna(0).sum())
     best_benchmark = int(gw_slice["highest_score"].fillna(0).sum())
 
@@ -238,6 +238,7 @@ with right_col:
     selected_gws = st.pills(
         "Game Week",
         options=all_gws,
+        default=[all_gws[0]] if all_gws else None,
         selection_mode="multi",
         label_visibility="collapsed",
         key="gw_slicer",
@@ -249,6 +250,7 @@ with right_col:
     selected_months = st.pills(
         "Month",
         options=all_months,
+        default=[all_months[0]] if all_months else None,
         selection_mode="multi",
         label_visibility="collapsed",
         key="month_slicer",
