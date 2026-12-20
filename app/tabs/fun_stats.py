@@ -310,8 +310,8 @@ def render_fun_stats_tab(df_main: pd.DataFrame, df_transfers: pd.DataFrame) -> N
             ("Transfers Made", {m: int(tr_cnt.get(m, 0)) for m in managers}, False, "int"),
         ]
 
-    sections = [
-        ("Season Stats", season_rows),
+    stat_sections = [
+        ("Gameweek Records", season_rows),
         ("Defense", defense_rows),
         ("Fouls", fouls_rows),
         ("Good/Bad Choices", choices_rows),
@@ -321,7 +321,40 @@ def render_fun_stats_tab(df_main: pd.DataFrame, df_transfers: pd.DataFrame) -> N
         ("Assists", assists_rows),
     ]
     if transfer_rows:
-        sections.append(("Transfers", transfer_rows))
+        stat_sections.append(("Transfers", transfer_rows))
 
-    for title, rows in sections:
+    # Tally Best & Worst awards across all stat rows (excluding All / Rest ties)
+    best_tally = {m: 0 for m in managers}
+    worst_tally = {m: 0 for m in managers}
+    n_total = len(managers)
+
+    for _, rows in stat_sections:
+        for _, values, higher_is_better, _ in rows:
+            clean = {m: v for m, v in values.items() if pd.notna(v)}
+            if not clean:
+                continue
+
+            best_val = max(clean.values()) if higher_is_better else min(clean.values())
+            worst_val = min(clean.values()) if higher_is_better else max(clean.values())
+            if best_val == worst_val:
+                continue
+
+            best_mgrs = [m for m, v in clean.items() if v == best_val]
+            worst_mgrs = [m for m, v in clean.items() if v == worst_val]
+
+            if len(best_mgrs) < n_total - 1:
+                for m in best_mgrs:
+                    best_tally[m] += 1
+            if len(worst_mgrs) < n_total - 1:
+                for m in worst_mgrs:
+                    worst_tally[m] += 1
+
+    awards_rows = [
+        ("Best Awards", best_tally, True, "int"),
+        ("Worst Awards", worst_tally, False, "int"),
+    ]
+
+    all_sections = [("Season Awards", awards_rows)] + stat_sections
+
+    for title, rows in all_sections:
         st.markdown(_render_section_html(title, managers, rows), unsafe_allow_html=True)
