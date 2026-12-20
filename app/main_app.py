@@ -43,6 +43,23 @@ st.set_page_config(
 )
 inject_global_css()
 
+# Optional: highlight the active sidebar link in bright blue to match your tables
+st.markdown(
+    """
+    <style>
+    [data-testid="stSidebarNavLink"][aria-current="page"] {
+        background-color: rgba(96, 165, 250, 0.16) !important;
+        border-left: 3px solid #60a5fa !important;
+    }
+    [data-testid="stSidebarNavLink"][aria-current="page"] span {
+        color: #60a5fa !important;
+        font-weight: 700 !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 db_path = get_db_path()
 if not Path(db_path).exists():
     st.error(f"Database not found at `{db_path}`. Run `python main.py` first.")
@@ -56,29 +73,31 @@ df_odds_hist = load_odds_history(db_path)
 df_chips = load_chips(db_path)
 df_past = load_past_seasons(db_path)
 
-# --- Sidebar Navigation ---
-st.sidebar.title("FPL Minileague")
+# --- Grouped Sidebar Navigation (no radio buttons, highlighted active link) ---
+pages = {
+    "Main": [
+        st.Page(lambda: render_summary_tab(df_main, df_gw, df_odds), title="Summary", url_path="summary", default=True),
+        st.Page(lambda: render_mom_tab(df_main), title="MoM", url_path="mom"),
+        st.Page(lambda: render_wow_tab(df_main), title="WoW", url_path="wow"),
+        st.Page(lambda: render_fun_stats_tab(df_main, df_transfers), title="Fun Stats", url_path="fun-stats"),
+        st.Page(lambda: render_transfers_tab(df_transfers), title="Transfers", url_path="transfers"),
+        st.Page(lambda: render_team_points_tab(df_main, df_teams), title="Team Points", url_path="team-points"),
+        st.Page(lambda: render_player_points_tab(df_main), title="Player Points", url_path="player-points"),
+    ],
+    "Other": [
+        st.Page(lambda: render_captaincy_tab(df_main), title="Captaincy", url_path="captaincy"),
+        st.Page(lambda: render_chips_tab(df_main, df_chips), title="Chips & ROI", url_path="chips"),
+        st.Page(lambda: render_template_diff_tab(df_main), title="Template vs Diff", url_path="template-diff"),
+        st.Page(lambda: render_odds_history_tab(df_odds_hist), title="Odds History", url_path="odds-history"),
+        st.Page(lambda: render_hindsight_tab(df_main), title="Hindsight XI", url_path="hindsight"),
+        st.Page(lambda: render_luck_index_tab(df_main), title="xG/xA Luck Index", url_path="luck-index"),
+        st.Page(lambda: render_hall_of_fame_tab(df_past), title="Hall of Fame", url_path="hall-of-fame"),
+        st.Page(lambda: render_squad_spy_tab(df_main), title="Squad Spy (GW)", url_path="squad-spy"),
+        st.Page(lambda: render_transfer_timing_tab(df_transfers, df_gw, team_values), title="Transfer Timing", url_path="transfer-timing"),
+    ],
+}
 
-VIEWS = [
-    "Summary",
-    "Squad Spy (GW)",
-    "MoM",
-    "WoW",
-    "Transfers",
-    "Transfer Timing",
-    "Team Points",
-    "Player Points",
-    "Fun Stats",
-    "Odds History",
-    "Captaincy",
-    "Chips & ROI",
-    "Hindsight XI",
-    "xG/xA Luck Index",
-    "Template vs Diff",
-    "Hall of Fame",
-]
-
-selected_view = st.sidebar.radio("Views", options=VIEWS, index=0)
+pg = st.navigation(pages)
 
 st.sidebar.divider()
 if st.sidebar.button("Refresh Data", width="stretch"):
@@ -88,40 +107,9 @@ if st.sidebar.button("Refresh Data", width="stretch"):
 # --- Header + Screenshot Button ---
 title_col, btn_col = st.columns([5, 1.4])
 with title_col:
-    st.title(selected_view)
+    st.title(pg.title)
 with btn_col:
     render_screenshot_button()
 
-# --- Route to Selected View ---
-if selected_view == "Summary":
-    render_summary_tab(df_main, df_gw, df_odds)
-elif selected_view == "Squad Spy (GW)":
-    render_squad_spy_tab(df_main)
-elif selected_view == "MoM":
-    render_mom_tab(df_main)
-elif selected_view == "WoW":
-    render_wow_tab(df_main)
-elif selected_view == "Transfers":
-    render_transfers_tab(df_transfers)
-elif selected_view == "Transfer Timing":
-    render_transfer_timing_tab(df_transfers, df_gw, team_values)
-elif selected_view == "Team Points":
-    render_team_points_tab(df_main, df_teams)
-elif selected_view == "Player Points":
-    render_player_points_tab(df_main)
-elif selected_view == "Fun Stats":
-    render_fun_stats_tab(df_main, df_transfers)
-elif selected_view == "Odds History":
-    render_odds_history_tab(df_odds_hist)
-elif selected_view == "Captaincy":
-    render_captaincy_tab(df_main)
-elif selected_view == "Chips & ROI":
-    render_chips_tab(df_main, df_chips)
-elif selected_view == "Hindsight XI":
-    render_hindsight_tab(df_main)
-elif selected_view == "xG/xA Luck Index":
-    render_luck_index_tab(df_main)
-elif selected_view == "Template vs Diff":
-    render_template_diff_tab(df_main)
-elif selected_view == "Hall of Fame":
-    render_hall_of_fame_tab(df_past)
+# --- Render Selected View ---
+pg.run()
