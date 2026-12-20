@@ -13,6 +13,25 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
+# Force st.pills to stack vertically like Excel slicers
+st.markdown(
+    """
+    <style>
+    div[data-testid="stButtonGroup"] > div {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        flex-wrap: nowrap !important;
+        gap: 6px !important;
+    }
+    div[data-testid="stButtonGroup"] button {
+        width: 100% !important;
+        justify-content: flex-start !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 # Map API team keys (config.yaml) and odds_tunable names -> Display names
 TEAM_DISPLAY_MAP: Dict[str, str] = {
     "pad": "Paddy",
@@ -48,7 +67,6 @@ def load_data(db_path: str) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         df_main = pd.read_sql_query("select * from out_main", conn)
         df_gw = pd.read_sql_query("select * from out_gw_stats", conn)
 
-        # Gracefully load latest tunable odds if table exists
         tables = {
             r[0]
             for r in conn.execute(
@@ -75,7 +93,6 @@ def load_data(db_path: str) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
                 columns=["manager", "bookies_odds", "bookies_odds_last_place", "run_timestamp"]
             )
 
-    # Normalize display names
     df_main["manager"] = df_main["team"].map(TEAM_DISPLAY_MAP).fillna(df_main["team"])
     if not df_odds.empty:
         df_odds["manager"] = (
@@ -192,26 +209,46 @@ def style_summary_table(
     signed_cols: list,
     red_if_neg_cols: list,
 ) -> "pd.io.formats.style.Styler":
-    """Apply Excel-like styling: blue manager names, explicit '+' signs, red negatives."""
+    """Dark-mode styling: + green, - red, else white, with bright blue manager names."""
     fmt = {}
     for col in df.columns:
         if col in signed_cols:
-            fmt[col] = "{:+,.0f}"
+            fmt[col] = lambda v: f"{v:+,.0f}" if pd.notna(v) and v != 0 else "0"
         elif pd.api.types.is_numeric_dtype(df[col]):
             fmt[col] = "{:,.0f}"
 
-    def _color_negatives(val):
+    def _color_signed(val):
+        if isinstance(val, (int, float)):
+            if val > 0:
+                return "color: #4ade80; font-weight: 600;"
+            if val < 0:
+                return "color: #f87171; font-weight: 600;"
+        return "color: #ffffff;"
+
+    def _color_neg_only(val):
         if isinstance(val, (int, float)) and val < 0:
-            return "color: #d93025; font-weight: 600;"
-        return "color: #1f2937;"
+            return "color: #f87171; font-weight: 600;"
+        return "color: #ffffff;"
+
+    signed_present = [c for c in signed_cols if c in df.columns]
+    neg_only_present = [
+        c for c in red_if_neg_cols if c in df.columns and c not in signed_present
+    ]
+    other_cols = [
+        c
+        for c in df.columns
+        if c not in ([label_col] + signed_present + neg_only_present)
+    ]
 
     styler = (
         df.style.format(fmt)
         .set_properties(
             subset=[label_col],
-            **{"color": "#2b6cb0", "font-weight": "600"},
+            **{"color": "#60a5fa", "font-weight": "600"},
         )
-        .map(_color_negatives, subset=[c for c in red_if_neg_cols if c in df.columns])
+        .set_properties(subset=other_cols, **{"color": "#ffffff"})
+        .map(_color_signed, subset=signed_present)
+        .map(_color_neg_only, subset=neg_only_present)
     )
     return styler
 
@@ -227,34 +264,45 @@ df_main, df_gw, df_odds = load_data(db_path)
 st.title("Summary")
 st.caption("GW / Month / Total Points")
 
-left_col, right_col = st.columns([4.2, 1.1], gap="large")
+left_col, right_col = st.columns([4.4, 1.1], gap="large")
 
-# --- Right Column: Slicers ---
+# --- Right Column: Cascading Vertical Slicers ---
 with right_col:
-    all_gws = sorted(df_main["event"].dropna().astype(int).unique().tolist(), reverse=True)
     all_months = sorted(df_main["month_"].dropna().unique().tolist(), reverse=True)
 
-    st.markdown("**Game Week**")
-    selected_gws = st.pills(
-        "Game Week",
-        options=all_gws,
-        default=[all_gws[0]] if all_gws else None,
-        selection_mode="multi",
-        label_visibility="collapsed",
-        key="gw_slicer",
-    )
-
-    st.divider()
-
     st.markdown("**Month**")
-    selected_months = st.pills(
-        "Month",
-        options=all_months,
-        default=[all_months[0]] if all_months else None,
-        selection_mode="multi",
-        label_visibility="collapsed",
-        key="month_slicer",
+    with st.container(height=220, border=True):
+        selected_months = st.pills(
+            "Month",
+            options=all_months,
+            default=[all_months[0]] if all_months else None,
+            selection_mode="multi",
+            label_visibility="collapsed",
+            key="month_slicer",
+        )
+
+    month_filter = selected_months if selected_months else all_months
+
+    # Filter available Game Weeks based on selected Month(s)
+    available_gws = sorted(
+        df_main.loc[df_main["month_"].isin(month_filter), "event"]
+        .dropna()
+        .astype(int)
+        .unique()
+        .tolist(),
+        reverse=True,
     )
+
+    st.markdown("**Game Week**")
+    with st.container(height=240, border=True):
+        selected_gws = st.pills(
+            "Game Week",
+            options=available_gws,
+            default=[available_gws[0]] if available_gws else None,
+            selection_mode="multi",
+            label_visibility="collapsed",
+            key=f"gw_slicer_{'_'.join(month_filter)}",
+        )
 
     st.divider()
     if st.button("Refresh Data", width="stretch"):
@@ -264,7 +312,7 @@ with right_col:
 # --- Left Column: Three Stacked Tables ---
 with left_col:
     # 1. GW Points
-    gw_filter = selected_gws if selected_gws else all_gws
+    gw_filter = selected_gws if selected_gws else available_gws
     gw_label = (
         "GW (All)"
         if not selected_gws
@@ -300,7 +348,6 @@ with left_col:
     )
 
     # 2. Month Points
-    month_filter = selected_months if selected_months else all_months
     month_label = (
         "Month (All)"
         if not selected_months
