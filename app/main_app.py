@@ -12,13 +12,16 @@ from app.common import (
     get_db_path,
     inject_global_css,
     load_data,
+    load_team_values,
     load_teams,
     render_screenshot_button,
 )
 from app.tabs.summary import render_summary_tab
-from app.tabs.team_points import render_team_points_tab
 from app.tabs.transfers import render_transfers_tab
+from app.tabs.team_points import render_team_points_tab
 from app.tabs.player_points import render_player_points_tab
+from app.tabs.fun_stats import render_fun_stats_tab
+from app.tabs.transfer_timing import render_transfer_timing_tab
 
 st.set_page_config(
     page_title="FPL Minileague Dashboard",
@@ -34,6 +37,7 @@ if not Path(db_path).exists():
 
 df_main, df_gw, df_odds, df_transfers = load_data(db_path)
 df_teams = load_teams(db_path)
+team_values = load_team_values(db_path)
 
 title_col, btn_col = st.columns([5, 1.3])
 with title_col:
@@ -41,9 +45,26 @@ with title_col:
 with btn_col:
     render_screenshot_button()
 
-tab_summary, tab_transfers, tab_team_points, tab_player_points = st.tabs(
-    ["Summary", "Transfers", "Team Points", "Player Points"]
+(
+    tab_summary,
+    tab_transfers,
+    tab_team_points,
+    tab_player_points,
+    tab_fun_stats,
+    tab_transfer_timing,
+) = st.tabs(
+    [
+        "Summary",
+        "Transfers",
+        "Team Points",
+        "Player Points",
+        "Fun Stats",
+        "Transfer Timing",
+    ]
 )
+
+with tab_transfer_timing:
+    render_transfer_timing_tab(df_transfers, df_gw, team_values)
 
 with tab_summary:
     render_summary_tab(df_main, df_gw, df_odds)
@@ -56,3 +77,6 @@ with tab_team_points:
 
 with tab_player_points:
     render_player_points_tab(df_main)
+
+with tab_fun_stats:
+    render_fun_stats_tab(df_main, df_transfers)

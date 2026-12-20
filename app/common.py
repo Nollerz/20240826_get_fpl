@@ -255,3 +255,33 @@ def load_teams(db_path: str) -> pd.DataFrame:
             "select id, name, short_name, code from df_teams",
             conn,
         )
+
+@st.cache_data(ttl=300)
+def load_team_values(db_path: str) -> Dict[str, float]:
+    """Return latest team value (£m) per manager display name from df_current."""
+    with sqlite3.connect(db_path) as conn:
+        df = pd.read_sql_query(
+            """
+            select
+                a.team
+                ,a.value
+            from
+                df_current as a
+                    inner join (
+                        select team, max(event) as max_event
+                        from df_current
+                        group by team
+                    ) as b
+                        on a.team = b.team
+                        and a.event = b.max_event
+            """,
+            conn,
+        )
+    if df.empty or "value" not in df.columns:
+        return {}
+    df["manager"] = df["team"].map(TEAM_DISPLAY_MAP).fillna(df["team"])
+    return {
+        row["manager"]: round(float(row["value"]) / 10.0, 1)
+        for _, row in df.iterrows()
+        if pd.notna(row["value"])
+    }    
