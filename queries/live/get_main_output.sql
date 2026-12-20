@@ -192,7 +192,7 @@ with
         select distinct
             event
             ,team_h as team_
-            ,finished
+            ,case when finished = 1 or finished_provisional = 1 then 1 else 0 end as finished
         from
             df_fixtures
 
@@ -201,7 +201,7 @@ with
         select distinct
             event
             ,team_a as team_
-            ,finished
+            ,case when finished = 1 or finished_provisional = 1 then 1 else 0 end as finished
         from
             df_fixtures
     )
