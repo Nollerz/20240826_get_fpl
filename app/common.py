@@ -54,14 +54,15 @@ def inject_global_css() -> None:
             letter-spacing: -0.02em !important;
         }
 
-        /* FPL KPI Cards with signature mint-to-cyan top accent */
+        /* FPL KPI Cards with mint-to-cyan top strip (renders cleanly in PNG exports) */
         div[data-testid="stMetric"] {
             background-color: #26002b;
+            background-image: linear-gradient(90deg, #00ff87, #04f5ff);
+            background-size: 100% 3px;
+            background-repeat: no-repeat;
             border: 1px solid #4a1550;
-            border-top: 3px solid transparent;
-            border-image: linear-gradient(90deg, #00ff87, #04f5ff) 1;
-            border-radius: 0 0 8px 8px;
-            padding: 14px 16px;
+            border-radius: 8px;
+            padding: 16px 16px 14px 16px;
         }
         div[data-testid="stMetricLabel"] {
             font-size: 0.72rem !important;
@@ -319,7 +320,7 @@ def style_dark_table(
         elif pd.api.types.is_numeric_dtype(df[col]):
             fmt[col] = "{:,.0f}"
 
-    def _color_signed(val):
+    def _color_signed(val): 
         if isinstance(val, (int, float)):
             if val > 0:
                 return "color: #00ff87; font-weight: 600;"
@@ -359,13 +360,13 @@ def render_screenshot_button(label: str = "Download Page Image") -> None:
         f"""
         <div style="display:flex; justify-content:flex-end; align-items:center; height:42px;">
             <button id="fpl-snap-btn" style="
-                background-color: #262730;
+                background-color: #26002b;
                 color: #ffffff;
-                border: 1px solid #4a4d57;
+                border: 1px solid #4a1550;
                 border-radius: 0.5rem;
                 padding: 0.45rem 0.9rem;
                 font-size: 14px;
-                font-family: 'Source Sans Pro', sans-serif;
+                font-family: 'Plus Jakarta Sans', sans-serif;
                 cursor: pointer;
                 width: 100%;
             ">{label}</button>
@@ -397,8 +398,13 @@ def render_screenshot_button(label: str = "Download Page Image") -> None:
                         pDoc.querySelector('section[data-testid="stMain"]') ||
                         pDoc.body;
 
+                    const appBg =
+                        pWin.getComputedStyle(
+                            pDoc.querySelector('[data-testid="stAppViewContainer"]') || pDoc.body
+                        ).backgroundColor || "#18001c";
+
                     const canvas = await html2canvas(target, {{
-                        backgroundColor: "#0e1117",
+                        backgroundColor: appBg,
                         scale: 2,
                         useCORS: true,
                         logging: false,
