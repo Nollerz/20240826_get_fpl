@@ -22,6 +22,7 @@ from app.tabs.team_points import render_team_points_tab
 from app.tabs.player_points import render_player_points_tab
 from app.tabs.fun_stats import render_fun_stats_tab
 from app.tabs.transfer_timing import render_transfer_timing_tab
+from app.tabs.mom import render_mom_tab
 
 st.set_page_config(
     page_title="FPL Minileague Dashboard",
@@ -52,6 +53,7 @@ with btn_col:
     tab_player_points,
     tab_fun_stats,
     tab_transfer_timing,
+    tab_mom,
 ) = st.tabs(
     [
         "Summary",
@@ -60,8 +62,12 @@ with btn_col:
         "Player Points",
         "Fun Stats",
         "Transfer Timing",
+        "MoM",
     ]
 )
+
+with tab_mom:
+    render_mom_tab(df_main)
 
 with tab_transfer_timing:
     render_transfer_timing_tab(df_transfers, df_gw, team_values)
