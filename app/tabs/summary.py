@@ -234,23 +234,22 @@ def render_summary_tab(
             }
         )
 
-        # 2. Top KPI Callouts
+# 2. Top KPI Callouts
         k1, k2, k3, k4 = st.columns(4)
 
-        if not df_gw_table.empty:
-            gw_top = df_gw_table.iloc[0]
-            gw_gap = int(gw_top["GW Points"] - df_gw_table.iloc[1]["GW Points"]) if len(df_gw_table) > 1 else 0
+        if not df_month_table.empty:
+            m_top = df_month_table.iloc[0]
+            m_lead_gap = int(m_top["Points this Month"] - df_month_table.iloc[1]["Points this Month"]) if len(df_month_table) > 1 else 0
             k1.metric(
-                "GW Leader",
-                f"{gw_top[gw_label]} ({int(gw_top['GW Points'])})",
-                f"+{gw_gap} ahead of 2nd",
+                "Month Leader",
+                f"{m_top[month_label]} ({int(m_top['Points this Month'])})",
+                f"+{m_lead_gap} ahead of 2nd",
             )
 
-        if not df_month_table.empty:
             m_bot = df_month_table.iloc[-1]
             m_safe_gap = int(df_month_table.iloc[-2]["Points this Month"] - m_bot["Points this Month"]) if len(df_month_table) > 1 else 0
             k2.metric(
-                "Month Forfeit",
+                "Month Loser",
                 f"{m_bot[month_label]} ({int(m_bot['Points this Month'])})",
                 f"-{m_safe_gap} pts from safety",
                 delta_color="normal",
@@ -267,7 +266,7 @@ def render_summary_tab(
 
             fav_row = df_total_table.iloc[0]
             k4.metric(
-                "Favourite",
+                "League Favourite",
                 f"{fav_row['Total']} ({fav_row['Win Odds']})",
                 f"Loser Odds: {df_total_table.iloc[-1]['Total']} ({df_total_table.iloc[-1]['Lose Odds']})",
                 delta_color="off",
