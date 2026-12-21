@@ -249,7 +249,7 @@ def render_summary_tab(
             m_bot = df_month_table.iloc[-1]
             m_safe_gap = int(df_month_table.iloc[-2]["Points this Month"] - m_bot["Points this Month"]) if len(df_month_table) > 1 else 0
             k2.metric(
-                "Month Loser",
+                "Month Forfeit",
                 f"{m_bot[month_label]} ({int(m_bot['Points this Month'])})",
                 f"-{m_safe_gap} pts from safety",
                 delta_color="normal",
