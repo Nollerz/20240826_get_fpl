@@ -250,7 +250,7 @@ def render_summary_tab(
             m_bot = df_month_table.iloc[-1]
             m_safe_gap = int(df_month_table.iloc[-2]["Points this Month"] - m_bot["Points this Month"]) if len(df_month_table) > 1 else 0
             k2.metric(
-                "Month Forfeit Watch",
+                "Month Forfeit",
                 f"{m_bot[month_label]} ({int(m_bot['Points this Month'])})",
                 f"-{m_safe_gap} pts from safety",
                 delta_color="normal",
@@ -267,9 +267,9 @@ def render_summary_tab(
 
             fav_row = df_total_table.iloc[0]
             k4.metric(
-                "Title Odds Leader",
+                "Favourite",
                 f"{fav_row['Total']} ({fav_row['Win Odds']})",
-                f"Bottom: {df_total_table.iloc[-1]['Total']} ({df_total_table.iloc[-1]['Lose Odds']})",
+                f"Loser Odds: {df_total_table.iloc[-1]['Total']} ({df_total_table.iloc[-1]['Lose Odds']})",
                 delta_color="off",
             )
 
