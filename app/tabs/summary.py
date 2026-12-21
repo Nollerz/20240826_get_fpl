@@ -268,7 +268,7 @@ def render_summary_tab(
             k4.metric(
                 "League Favourite",
                 f"{fav_row['Total']} ({fav_row['Win Odds']})",
-                f"Loser Odds: {df_total_table.iloc[-1]['Total']} ({df_total_table.iloc[-1]['Lose Odds']})",
+                f"Lowest Odds: {df_total_table.iloc[-1]['Total']} ({df_total_table.iloc[-1]['Win Odds']})",
                 delta_color="off",
             )
 
