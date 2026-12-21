@@ -90,7 +90,7 @@ def render_hindsight_tab(df_main: pd.DataFrame) -> None:
     k1, k2, k3 = st.columns(3)
     k1.metric("Sharpest Manager", best_eff["manager"], f"{best_eff['efficiency_pct']:.1f}% of optimal XI")
     k2.metric("Most Points Left Behind", worst_eff["manager"], f"{int(worst_eff['total_loss']):,} pts lost", delta_color="normal")
-    k3.metric("Biggest Single-GW Shocker", f"{worst_gw['manager']} (GW {int(worst_gw['event'])})", f"{int(worst_gw['total_loss']):,} pts left on bench/armband", delta_color="inverse")
+    k3.metric("Biggest Single-GW Shocker", f"{worst_gw['manager']} (GW {int(worst_gw['event'])})", f"{int(worst_gw['total_loss']):,} pts left on bench/armband", delta_color="normal")
 
     # Stacked Bar Chart of Points Lost (Bench vs Captaincy)
     fig = go.Figure()
