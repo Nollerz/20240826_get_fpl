@@ -3,123 +3,235 @@ import streamlit as st
 
 from app.common import style_dark_table
 
-CHIP_LABELS = {
-    "wildcard": "Wildcard",
-    "bboost": "Bench Boost",
-    "3xc": "Triple Captain",
-    "freehit": "Free Hit",
-}
+CHIP_CONFIG = [
+    ("bboost", "Bench Boost"),
+    ("3xc", "Triple Captain"),
+    ("freehit", "Free Hit"),
+    ("wildcard", "Wildcard"),
+]
+
+
+def _get_player_key_col(df_main: pd.DataFrame) -> str:
+    """Detect the best player identifier column available in out_main."""
+    for col in ("element", "player_id", "id", "web_name", "player_name"):
+        if col in df_main.columns:
+            return col
+    return "position"
+
+
+def _score_prev_team_in_gw(
+    df_main: pd.DataFrame, manager: str, chip_gw: int, player_key: str
+) -> int:
+    """Score the manager's (chip_gw - 1) starting XI + captain using actual chip_gw points."""
+    prev_gw = chip_gw - 1
+    if prev_gw < 1:
+        return 0
+
+    prev_team = df_main[
+        (df_main["manager"] == manager)
+        & (df_main["event"] == prev_gw)
+        & (df_main["is_bench"] == 0)
+    ].copy()
+    if prev_team.empty:
+        return 0
+
+    # Lookup actual raw points scored by each player in chip_gw
+    gw_pts_lookup = (
+        df_main[df_main["event"] == chip_gw]
+        .groupby(player_key)["sum_total_points"]
+        .max()
+        .to_dict()
+    )
+
+    total = 0
+    for _, row in prev_team.iterrows():
+        pts = int(gw_pts_lookup.get(row[player_key], 0) or 0)
+        is_cap = bool(row.get("is_captain", 0) == 1 and row.get("is_bench_captain", 0) == 0)
+        is_vc_active = bool(row.get("is_vice_captain", 0) == 1 and row.get("is_bench_captain", 0) == 1)
+        mult = 2 if (is_cap or is_vc_active) else 1
+        total += pts * mult
+
+    return total
+
+
+def _build_chip_half_table(
+    df_main: pd.DataFrame,
+    df_chips: pd.DataFrame,
+    managers: list[str],
+    chip_code: str,
+    gw_min: int,
+    gw_max: int,
+    player_key: str,
+) -> pd.DataFrame:
+    """Build a per-manager table for one chip in one half of the season."""
+    sub_chips = df_chips[
+        (df_chips["name"].astype(str).str.lower() == chip_code)
+        & (df_chips["event"] >= gw_min)
+        & (df_chips["event"] <= gw_max)
+    ]
+
+    rows = []
+    for mgr in managers:
+        mgr_chip = sub_chips[sub_chips["manager"] == mgr].sort_values("event")
+
+        if mgr_chip.empty:
+            base = {"Manager": mgr, "GW": "-"}
+            if chip_code == "bboost":
+                base.update({"Benefit": 0})
+            elif chip_code == "3xc":
+                base.update({"TC Total (3x)": 0, "Benefit": 0})
+            else:
+                base.update({"Chip Team": 0, "Pre-Chip Team": 0, "Benefit": 0})
+            rows.append(base)
+            continue
+
+        gw = int(mgr_chip.iloc[0]["event"])
+        gw_rows = df_main[(df_main["manager"] == mgr) & (df_main["event"] == gw)]
+
+        if chip_code == "bboost":
+            bench_pts = int(gw_rows[gw_rows["is_bench"] == 1]["sum_total_points"].sum())
+            rows.append({"Manager": mgr, "GW": f"GW{gw}", "Benefit": bench_pts})
+
+        elif chip_code == "3xc":
+            cap_rows = gw_rows[
+                ((gw_rows.get("is_captain", 0) == 1) & (gw_rows.get("is_bench_captain", 0) == 0))
+                | ((gw_rows.get("is_vice_captain", 0) == 1) & (gw_rows.get("is_bench_captain", 0) == 1))
+            ]
+            base_pts = int(cap_rows["sum_total_points"].sum()) if not cap_rows.empty else 0
+            rows.append(
+                {
+                    "Manager": mgr,
+                    "GW": f"GW{gw}",
+                    "TC Total (3x)": base_pts * 3,
+                    "Benefit": base_pts,
+                }
+            )
+
+        else:
+            # Free Hit / Wildcard: actual GW score vs previous GW starting XI scored in this GW
+            chip_pts = int(gw_rows["total_points_net_transfer"].sum())
+            prev_pts = _score_prev_team_in_gw(df_main, mgr, gw, player_key)
+            benefit = chip_pts - prev_pts if gw > 1 else 0
+            rows.append(
+                {
+                    "Manager": mgr,
+                    "GW": f"GW{gw}",
+                    "Chip Team": chip_pts,
+                    "Pre-Chip Team": prev_pts,
+                    "Benefit": benefit,
+                }
+            )
+
+    out = pd.DataFrame(rows)
+    return out.sort_values(["Benefit", "Manager"], ascending=[False, True]).reset_index(drop=True)
 
 
 def render_chips_tab(df_main: pd.DataFrame, df_chips: pd.DataFrame) -> None:
-    st.caption("Chip Status Matrix & Points Return on Investment (ROI)")
+    st.caption(
+        "Chip ROI split by 1st Half (GW 1–19) and 2nd Half (GW 20–38). "
+        "Free Hit & Wildcard compare actual GW points against the prior GW's starting XI with zero transfers."
+    )
 
     if df_main.empty:
-        st.info("No data available in `out_main`.")
+        st.info("No gameweek data available in `out_main`.")
         return
 
-    managers = (
-        df_main.groupby("manager")["total_points_net_transfer"]
-        .sum()
-        .sort_values(ascending=False)
-        .index.tolist()
-    )
+    managers = sorted(df_main["manager"].dropna().unique().tolist())
+    player_key = _get_player_key_col(df_main)
 
-    # 1. Visual Status Grid (which GW each chip was played, or Available)
-    st.subheader("Chip Usage Grid")
-    grid_rows = []
-    roi_rows = []
+    chips_clean = df_chips.copy() if not df_chips.empty else pd.DataFrame(columns=["manager", "name", "event"])
+    if not chips_clean.empty:
+        chips_clean["event"] = pd.to_numeric(chips_clean["event"], errors="coerce")
+        chips_clean = chips_clean.dropna(subset=["event"])
 
-    gw_league_avg = (
-        df_main.groupby(["event", "manager"])["total_points_net_transfer"]
-        .sum()
-        .groupby("event")
-        .mean()
-    )
+    # Pre-compute all 8 tables (4 chips x 2 halves)
+    tables: dict[tuple[str, str], pd.DataFrame] = {}
+    for code, _ in CHIP_CONFIG:
+        tables[(code, "H1")] = _build_chip_half_table(df_main, chips_clean, managers, code, 1, 19, player_key)
+        tables[(code, "H2")] = _build_chip_half_table(df_main, chips_clean, managers, code, 20, 38, player_key)
 
+    # --- Overall Chip ROI Summary Table ---
+    summary_rows = []
     for mgr in managers:
-        mgr_chips = df_chips[df_chips["manager"] == mgr] if not df_chips.empty else pd.DataFrame()
-        row = {"Manager": mgr}
+        h1_total = sum(
+            int(tables[(code, "H1")].loc[tables[(code, "H1")]["Manager"] == mgr, "Benefit"].iloc[0])
+            for code, _ in CHIP_CONFIG
+        )
+        h2_total = sum(
+            int(tables[(code, "H2")].loc[tables[(code, "H2")]["Manager"] == mgr, "Benefit"].iloc[0])
+            for code, _ in CHIP_CONFIG
+        )
+        chips_used = int((chips_clean["manager"] == mgr).sum()) if not chips_clean.empty else 0
+        summary_rows.append(
+            {
+                "Manager": mgr,
+                "Chips Used": chips_used,
+                "1st Half ROI": h1_total,
+                "2nd Half ROI": h2_total,
+                "Total Chip ROI": h1_total + h2_total,
+            }
+        )
 
-        for chip_key, chip_name in CHIP_LABELS.items():
-            played = mgr_chips[mgr_chips["name"] == chip_key].sort_values("event") if not mgr_chips.empty else pd.DataFrame()
-            if played.empty:
-                row[chip_name] = "Available"
-            else:
-                gws = ", ".join(f"GW{int(e)}" for e in played["event"].tolist())
-                row[chip_name] = f"Played ({gws})"
-
-                for _, ch in played.iterrows():
-                    ev = int(ch["event"])
-                    gw_df = df_main[(df_main["manager"] == mgr) & (df_main["event"] == ev)]
-                    gw_total = int(gw_df["total_points_net_transfer"].sum())
-                    avg_ev = float(gw_league_avg.get(ev, 0))
-
-                    if chip_key == "bboost":
-                        roi_val = int(gw_df[gw_df["is_bench"] == 1]["sum_total_points"].sum())
-                        note = "Points scored by 4 bench players"
-                    elif chip_key == "3xc":
-                        cap_df = gw_df[
-                            ((gw_df["is_captain"] == 1) & (gw_df["is_bench_captain"] == 0))
-                            | ((gw_df["is_vice_captain"] == 1) & (gw_df["is_bench_captain"] == 1))
-                        ]
-                        roi_val = int(cap_df["sum_total_points"].sum()) if not cap_df.empty else 0
-                        cap_name = cap_df["web_name"].iloc[0] if not cap_df.empty else "-"
-                        note = f"Extra 1x points from {cap_name}"
-                    elif chip_key == "freehit":
-                        roi_val = int(round(gw_total - avg_ev))
-                        note = f"GW score ({gw_total}) vs league avg ({avg_ev:.0f})"
-                    else:
-                        # Wildcard: avg GW pts after WC vs before WC
-                        mgr_gws = df_main[df_main["manager"] == mgr].groupby("event")["total_points_net_transfer"].sum()
-                        before = mgr_gws[mgr_gws.index < ev].mean()
-                        after = mgr_gws[mgr_gws.index >= ev].mean()
-                        roi_val = int(round((after - before) if pd.notna(before) and pd.notna(after) else 0))
-                        note = f"Avg GW pts shift ({before:.1f} -> {after:.1f})" if pd.notna(before) and pd.notna(after) else "Played in GW1"
-
-                    roi_rows.append(
-                        {
-                            "Manager": mgr,
-                            "Chip": chip_name,
-                            "GW": ev,
-                            "GW Score": gw_total,
-                            "Chip ROI": roi_val,
-                            "Breakdown": note,
-                        }
-                    )
-
-        grid_rows.append(row)
-
-    grid_df = pd.DataFrame(grid_rows)
-
-    def _style_status(val):
-        if isinstance(val, str):
-            if val.startswith("Played"):
-                return "color: #f87171; font-weight: 600;"
-            if val == "Available":
-                return "color: #4ade80; font-weight: 600;"
-        return "color: #ffffff;"
-
-    st.dataframe(
-        grid_df.style.set_properties(subset=["Manager"], **{"color": "#60a5fa", "font-weight": "600"})
-        .map(_style_status, subset=list(CHIP_LABELS.values())),
-        hide_index=True,
-        width="stretch",
+    df_summary = (
+        pd.DataFrame(summary_rows)
+        .sort_values("Total Chip ROI", ascending=False)
+        .reset_index(drop=True)
     )
 
-    st.subheader("Played Chips ROI Breakdown")
-    if not roi_rows:
-        st.info("No chips have been played yet this season.")
-        return
+    # --- Top KPI Callouts ---
+    k1, k2, k3 = st.columns(3)
+    top_mgr = df_summary.iloc[0]
+    k1.metric(
+        "Best Chip Manager",
+        f"{top_mgr['Manager']}",
+        f"{int(top_mgr['Total Chip ROI']):+d} pts total",
+    )
+    h1_used = int((chips_clean["event"] <= 19).sum()) if not chips_clean.empty else 0
+    h2_used = int((chips_clean["event"] >= 20).sum()) if not chips_clean.empty else 0
+    k2.metric("1st Half Chips Used", f"{h1_used} / {len(managers) * 4}")
+    k3.metric("2nd Half Chips Used", f"{h2_used} / {len(managers) * 4}")
 
-    roi_df = pd.DataFrame(roi_rows).sort_values(["Chip", "Chip ROI"], ascending=[True, False])
+    st.subheader("Overall Chip ROI Leaderboard")
     st.dataframe(
         style_dark_table(
-            roi_df,
+            df_summary,
             label_col="Manager",
-            signed_cols=["Chip ROI"],
-            red_if_neg_cols=["Chip ROI"],
+            signed_cols=["1st Half ROI", "2nd Half ROI", "Total Chip ROI"],
+            red_if_neg_cols=["1st Half ROI", "2nd Half ROI", "Total Chip ROI"],
         ),
         hide_index=True,
         width="stretch",
     )
+
+    st.divider()
+
+    # --- Per-Chip Tables (1st Half vs 2nd Half) ---
+    for code, label in CHIP_CONFIG:
+        st.subheader(label)
+        c1, c2 = st.columns(2, gap="medium")
+
+        with c1:
+            st.caption("1st Half (GW 1–19)")
+            st.dataframe(
+                style_dark_table(
+                    tables[(code, "H1")],
+                    label_col="Manager",
+                    signed_cols=["Benefit"],
+                    red_if_neg_cols=["Benefit"],
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+
+        with c2:
+            st.caption("2nd Half (GW 20–38)")
+            st.dataframe(
+                style_dark_table(
+                    tables[(code, "H2")],
+                    label_col="Manager",
+                    signed_cols=["Benefit"],
+                    red_if_neg_cols=["Benefit"],
+                ),
+                hide_index=True,
+                width="stretch",
+            )
